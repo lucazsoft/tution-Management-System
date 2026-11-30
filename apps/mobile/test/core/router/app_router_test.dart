@@ -43,6 +43,37 @@ void main() {
       );
     });
 
+    test('keeps forgot and reset password reachable while signed in', () {
+      for (final role in ['TEACHER', 'PARENT', 'STUDENT']) {
+        for (final path in ['/forgot-password', '/reset-password']) {
+          expect(
+            mobileRoleBoundaryRedirect(
+              authState: _authStateForRole(role),
+              location: path,
+            ),
+            isNull,
+          );
+        }
+      }
+    });
+
+    test('allows change mobile and email routes for own role', () {
+      expect(
+        mobileRoleBoundaryRedirect(
+          authState: _authStateForRole('TEACHER'),
+          location: '/teacher/change-mobile',
+        ),
+        isNull,
+      );
+      expect(
+        mobileRoleBoundaryRedirect(
+          authState: _authStateForRole('PARENT'),
+          location: '/parent/change-email',
+        ),
+        isNull,
+      );
+    });
+
     test('blocks deep links across supported mobile roles', () {
       expect(
         mobileRoleBoundaryRedirect(
