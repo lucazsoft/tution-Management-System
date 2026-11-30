@@ -134,6 +134,9 @@ app.use('/api/auth/two-factor/send-otp', (_req, res, next) => authenticationSmsC
   ? next()
   : res.status(503).json({ error: 'SMS authentication is temporarily unavailable.' }));
 app.use('/api/auth/two-factor/enable', authMiddleware, requireVerifiedMobileForSetup);
+// The sign-in limiter needs the account (email) from the JSON body. Parse that one route here;
+// Better Auth accepts an already parsed body, and other auth routes still get the raw request.
+app.post('/api/auth/sign-in/email', express.json({ limit: '16kb' }));
 app.all('/api/auth/*', monitorCredentialSignIn, limitFailedCredentialSignIn, toNodeHandler(auth));
 
 app.use('/api/finances/manual-payment', express.json({ limit: '2mb' }));

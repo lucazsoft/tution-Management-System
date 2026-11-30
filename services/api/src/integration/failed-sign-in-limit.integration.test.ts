@@ -23,7 +23,7 @@ async function main() {
   const { toNodeHandler } = await import('better-auth/node');
   const { default: prisma } = await import('../utils/db');
   const { auth } = await import('../utils/auth');
-  const { limitFailedCredentialSignIn, failedSignInKey } = await import('../middleware/failed-sign-in-limiter');
+  const { limitFailedCredentialSignIn, failedSignInKey, failedSignInAccountIpKey } = await import('../middleware/failed-sign-in-limiter');
 
   const tenant = await prisma.tenant.create({ data: { name: 'Limiter test', panNumber: `9${Date.now()}`.slice(0, 9) } });
   const email = 'limiter-user@example.test';
@@ -36,6 +36,8 @@ async function main() {
   });
 
   const app = express();
+  // Same wiring as server.ts: the sign-in body is parsed so the limiter can see the account.
+  app.post('/api/auth/sign-in/email', express.json({ limit: '16kb' }));
   app.all('/api/auth/*', limitFailedCredentialSignIn, toNodeHandler(auth));
   const server = http.createServer(app).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -68,7 +70,9 @@ async function main() {
     assert.equal((await signIn('10.0.0.3', password)).status, 200);
 
     // 5. The window expires: age the row, the next attempt is allowed and succeeds, counter restarts.
-    await prisma.rateLimit.update({ where: { key: failedSignInKey('10.0.0.2') }, data: { lastRequest: BigInt(Date.now() - 16 * 60 * 1000) } });
+    const aged = BigInt(Date.now() - 16 * 60 * 1000);
+    await prisma.rateLimit.update({ where: { key: failedSignInKey('10.0.0.2') }, data: { lastRequest: aged } });
+    await prisma.rateLimit.update({ where: { key: failedSignInAccountIpKey(email, '10.0.0.2') }, data: { lastRequest: aged } });
     assert.equal((await signIn('10.0.0.2', password)).status, 200);
     assert.equal((await signIn('10.0.0.2', 'wrong-password-2')).status, 401);
     assert.equal((await prisma.rateLimit.findUnique({ where: { key: failedSignInKey('10.0.0.2') } }))?.count, 1);
@@ -98,7 +102,7 @@ async function main() {
     assert.ok(resetStatuses.slice(5).every((s) => s === 429), `reset statuses ${resetStatuses.join(',')}`);
     // 10. Auth that completes AFTER the client disconnected is still counted exactly once, and the reservation is held until then.
     const slowApp = express();
-    slowApp.post('/api/auth/sign-in/email', limitFailedCredentialSignIn, (_req, res) => {
+    slowApp.post('/api/auth/sign-in/email', express.json({ limit: '16kb' }), limitFailedCredentialSignIn, (_req, res) => {
       setTimeout(() => res.status(401).json({ message: 'bad' }), 300);
     });
     const slowServer = http.createServer(slowApp).listen(0);
@@ -107,13 +111,13 @@ async function main() {
       const ctrl: AbortController[] = [];
       const sent = Array.from({ length: 5 }, () => {
         const c = new AbortController(); ctrl.push(c);
-        return fetch(`${slowBase}/api/auth/sign-in/email`, { method: 'POST', headers: { 'x-real-ip': '10.0.0.8', 'content-type': 'application/json' }, body: '{}', signal: c.signal }).catch(() => null);
+        return fetch(`${slowBase}/api/auth/sign-in/email`, { method: 'POST', headers: { 'x-real-ip': '10.0.0.8', 'content-type': 'application/json' }, body: JSON.stringify({ email: 'slow@example.test' }), signal: c.signal }).catch(() => null);
       });
       await new Promise((r) => setTimeout(r, 100));
       ctrl.forEach((c) => c.abort());
       await Promise.all(sent);
       // Auth has not finished yet (300 ms): reservations are still held, so a 6th attempt is refused now.
-      const during = await fetch(`${slowBase}/api/auth/sign-in/email`, { method: 'POST', headers: { 'x-real-ip': '10.0.0.8', 'content-type': 'application/json' }, body: '{}' });
+      const during = await fetch(`${slowBase}/api/auth/sign-in/email`, { method: 'POST', headers: { 'x-real-ip': '10.0.0.8', 'content-type': 'application/json' }, body: JSON.stringify({ email: 'slow@example.test' }) });
       assert.equal(during.status, 429, 'reservations held while auth completes after disconnect');
       await new Promise((r) => setTimeout(r, 600));
       const counted = (await prisma.rateLimit.findUnique({ where: { key: failedSignInKey('10.0.0.8') } }))?.count;
@@ -130,10 +134,22 @@ async function main() {
     }
     assert.equal((await signIn('10.0.0.9', password)).status, 200, 'no leaked reservations: IP still usable after 8 vanished requests');
     assert.equal(await prisma.rateLimit.count({ where: { key: failedSignInKey('10.0.0.9') } }), 0);
+    // 12. Shared wifi: many people behind ONE public address are not locked out together.
+    //     Wrong passwords for three different accounts, five each, all answered 401 (never 429),
+    //     and the real user can still sign in from that same address.
+    for (const other of ['wifi-a@example.test', 'wifi-b@example.test', 'wifi-c@example.test']) {
+      for (let i = 0; i < 5; i++) assert.equal((await signIn('10.0.0.20', 'wrong-password-4', other)).status, 401, `${other} failure ${i}`);
+    }
+    assert.equal((await signIn('10.0.0.20', 'wrong-password-4', 'wifi-d@example.test')).status, 401, 'a fourth account from the same address is still not blocked');
+    assert.equal((await signIn('10.0.0.20', password)).status, 200, 'the real user signs in from the same shared address');
+    // The same account is still limited from that address: sixth wrong password is refused.
+    for (let i = 0; i < 5; i++) assert.equal((await signIn('10.0.0.21', 'wrong-password-5', 'wifi-a@example.test')).status, 401);
+    assert.equal((await signIn('10.0.0.21', 'wrong-password-5', 'wifi-a@example.test')).status, 429);
+
     console.log('PASS failed-only sign-in limit with real better-auth and Postgres');
   } finally {
     server.close();
-    await prisma.rateLimit.deleteMany({ where: { key: { startsWith: 'failed-sign-in:10.0.0.' } } });
+    await prisma.rateLimit.deleteMany({ where: { OR: [{ key: { startsWith: 'failed-sign-in:10.0.0.' } }, { key: { startsWith: 'failed-sign-in-acct' } }] } });
     await prisma.session.deleteMany({ where: { userId: user.id } });
     await prisma.account.deleteMany({ where: { userId: user.id } });
     await prisma.user.delete({ where: { id: user.id } });
