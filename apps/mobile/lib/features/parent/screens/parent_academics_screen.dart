@@ -415,6 +415,10 @@ class _ProgressMetric extends StatelessWidget {
       ]);
 }
 
+/// The API may send numeric values as strings (decimal columns); accept both.
+double _toDouble(dynamic value, double fallback) =>
+    value is num ? value.toDouble() : double.tryParse('$value') ?? fallback;
+
 class _ParentScorePoint {
   const _ParentScorePoint({
     required this.subject,
@@ -428,8 +432,8 @@ class _ParentScorePoint {
       _ParentScorePoint(
         subject: '${json['subject'] ?? ''}',
         assessment: '${json['assessment'] ?? 'Assessment'}',
-        score: (json['score'] as num?)?.toDouble() ?? 0,
-        maximum: (json['maximum'] as num?)?.toDouble() ?? 100,
+        score: _toDouble(json['score'], 0),
+        maximum: _toDouble(json['maximum'], 100),
         date: DateTime.tryParse('${json['testDate'] ?? ''}') ?? DateTime(1970),
       );
 
