@@ -45,6 +45,7 @@ class _ParentNotificationsScreenState
   List<PersistentNotification>? _updates;
   String? _error;
   String? _readError;
+  bool _unreadOnly = false;
   StreamSubscription<PushMessage>? _pushes;
 
   @override
@@ -138,16 +139,54 @@ class _ParentNotificationsScreenState
     if (mounted) setState(() => _readError = readFailed ? 'Some read changes did not sync. Retry mark-all when connected.' : null);
   }
 
+  /// School updates and child alerts merged into one newest-first list.
+  List<({DateTime time, Widget widget})> _entries(
+    List<PersistentNotification> updates,
+    List<ParentNotification> childNotices,
+  ) {
+    final entries = <({DateTime time, Widget widget})>[
+      for (final item in updates)
+        if (!_unreadOnly || item.unread)
+          (
+            time: notificationSortKey(item.createdAt),
+            widget: _NoticeCard(
+              icon: notificationCategoryIcon(item.category,
+                  unread: item.unread),
+              title: item.title,
+              body: item.body,
+              time: formatNotificationTime(item.createdAt),
+              unread: item.unread,
+              onTap: () => _openUpdate(item),
+            ),
+          ),
+      for (final notice in childNotices)
+        if (!_unreadOnly || notice.unread)
+          (
+            time: notificationSortKey(notice.time),
+            widget: _NoticeCard(
+              icon: notice.urgent
+                  ? Icons.priority_high
+                  : Icons.child_care_outlined,
+              title: notice.title,
+              body: notice.message,
+              time: formatNotificationTime(notice.time),
+              unread: notice.unread,
+              urgent: notice.urgent,
+              onTap: () => _openChildNotice(notice),
+            ),
+          ),
+    ]..sort((a, b) => b.time.compareTo(a.time));
+    return entries;
+  }
+
   @override
   Widget build(BuildContext context) {
     final portalState = ref.watch(parentPortalProvider);
-    final childName = portalState.selectedChild?.name;
     final childNotices =
         portalState.portal?.notifications ?? const <ParentNotification>[];
     final updates = _updates;
     final hasUnread = (updates?.any((item) => item.unread) ?? false) ||
         childNotices.any((item) => item.unread);
-    final theme = Theme.of(context);
 
     return Scaffold(
       drawer: ParentNavigation.drawer(context),
@@ -171,11 +210,11 @@ class _ParentNotificationsScreenState
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(TmsSpace.md),
             children: [
-              Text('School updates', style: theme.textTheme.titleMedium),
-              const SizedBox(height: TmsSpace.xs),
-              Text(
-                'Events, holidays, exams and announcements from the institution.',
-                style: theme.textTheme.bodySmall,
+              NotificationFilterChips(
+                unreadOnly: _unreadOnly,
+                unreadCount: (updates?.where((i) => i.unread).length ?? 0) +
+                    childNotices.where((i) => i.unread).length,
+                onChanged: (value) => setState(() => _unreadOnly = value),
               ),
               const SizedBox(height: TmsSpace.sm),
               if (_readError != null) Padding(
@@ -184,12 +223,7 @@ class _ParentNotificationsScreenState
               if (_error != null && updates != null) Padding(
                 padding: const EdgeInsets.only(bottom: TmsSpace.sm), child: Text(_error!),
               ),
-              if (updates == null && _error == null)
-                const Padding(
-                  padding: EdgeInsets.all(TmsSpace.md),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_error != null && updates == null)
+              if (_error != null && updates == null)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.cloud_off_outlined),
@@ -201,64 +235,31 @@ class _ParentNotificationsScreenState
                       icon: const Icon(Icons.refresh),
                     ),
                   ),
-                )
-              else if (updates!.isEmpty)
-                const Card(
-                  child: ListTile(
-                    leading: Icon(Icons.notifications_none),
-                    title: Text('No school updates yet'),
-                    subtitle: Text(
-                        'New calendar events will appear here and as a phone notification.'),
-                  ),
-                )
-              else
-                ...groupedByReadState(
-                  updates,
-                  isUnread: (item) => item.unread,
-                  header: (label) => NotificationGroupHeader(label),
-                  build: (item) => _NoticeCard(
-                    icon: notificationCategoryIcon(item.category,
-                        unread: item.unread),
-                    title: item.title,
-                    body: item.body,
-                    time: formatNotificationTime(item.createdAt),
-                    unread: item.unread,
-                    onTap: () => _openUpdate(item),
-                  ),
                 ),
-              const SizedBox(height: TmsSpace.lg),
-              Text(childName == null ? 'About your child' : 'About $childName',
-                  style: theme.textTheme.titleMedium),
-              const SizedBox(height: TmsSpace.sm),
-              if (portalState.isLoading && portalState.portal == null)
+              if ((updates == null && _error == null) ||
+                  (portalState.isLoading && portalState.portal == null))
                 const Padding(
                   padding: EdgeInsets.all(TmsSpace.md),
                   child: Center(child: CircularProgressIndicator()),
-                )
-              else if (childNotices.isEmpty)
-                const Card(
+                ),
+              ..._entries(updates ?? const <PersistentNotification>[],
+                      childNotices)
+                  .map((entry) => entry.widget),
+              if (_entries(updates ?? const <PersistentNotification>[],
+                      childNotices)
+                  .isEmpty &&
+                  updates != null)
+                Card(
                   child: ListTile(
-                    leading: Icon(Icons.check_circle_outline),
-                    title: Text('Nothing needs your attention'),
-                    subtitle: Text(
-                        'Fee reminders, attendance and meeting updates appear here.'),
-                  ),
-                )
-              else
-                ...groupedByReadState(
-                  childNotices,
-                  isUnread: (notice) => notice.unread,
-                  header: (label) => NotificationGroupHeader(label),
-                  build: (notice) => _NoticeCard(
-                    icon: notice.urgent
-                        ? Icons.priority_high
-                        : Icons.child_care_outlined,
-                    title: notice.title,
-                    body: notice.message,
-                    time: formatNotificationTime(notice.time),
-                    unread: notice.unread,
-                    urgent: notice.urgent,
-                    onTap: () => _openChildNotice(notice),
+                    leading: Icon(_unreadOnly
+                        ? Icons.mark_email_read_outlined
+                        : Icons.notifications_none),
+                    title: Text(_unreadOnly
+                        ? 'All caught up'
+                        : 'No notifications yet'),
+                    subtitle: Text(_unreadOnly
+                        ? 'No unread notifications.'
+                        : 'School updates and alerts about your child appear here.'),
                   ),
                 ),
             ],

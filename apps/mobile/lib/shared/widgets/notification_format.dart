@@ -76,3 +76,42 @@ IconData notificationCategoryIcon(String category, {bool unread = false}) {
     _ => unread ? Icons.notifications_active : Icons.notifications_none,
   };
 }
+
+/// Sort key for inbox rows: parsed ISO time, or the epoch when unparseable so
+/// such rows sink to the bottom of a newest-first list.
+DateTime notificationSortKey(String raw) =>
+    DateTime.tryParse(raw)?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+/// "All" / "Unread (n)" filter chips shared by the teacher and parent inboxes
+/// (the student inbox has the same chips with its own view model).
+class NotificationFilterChips extends StatelessWidget {
+  const NotificationFilterChips({
+    super.key,
+    required this.unreadOnly,
+    required this.unreadCount,
+    required this.onChanged,
+  });
+
+  final bool unreadOnly;
+  final int unreadCount;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      children: [
+        FilterChip(
+          label: const Text('All'),
+          selected: !unreadOnly,
+          onSelected: (_) => onChanged(false),
+        ),
+        FilterChip(
+          label: Text('Unread ($unreadCount)'),
+          selected: unreadOnly,
+          onSelected: (_) => onChanged(true),
+        ),
+      ],
+    );
+  }
+}
