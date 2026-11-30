@@ -20,7 +20,20 @@ export const rateLimitFailureStore: FailureStore = {
   },
 };
 
-const limiter = new FailedSignInLimiter(rateLimitFailureStore, 5, 15 * 60 * 1000);
+const WINDOW_MS = 15 * 60 * 1000;
+/** Wrong passwords for one account from one address. This is the strict, brute-force limit. */
+const accountAndIpLimiter = new FailedSignInLimiter(rateLimitFailureStore, 5, WINDOW_MS);
+/**
+ * Wrong passwords for one account from anywhere. Looser than the pair limit, so one person
+ * typing a wrong password cannot lock an account for everyone, but a spread-out guessing run
+ * on one account still stops.
+ */
+const accountLimiter = new FailedSignInLimiter(rateLimitFailureStore, 30, WINDOW_MS);
+/**
+ * All wrong passwords from one public address. Only a backstop: a school or office wifi shares
+ * one public address across many people, so this must stay far above the per-account limits.
+ */
+const ipLimiter = new FailedSignInLimiter(rateLimitFailureStore, 100, WINDOW_MS);
 
 /** Same client identity the previous sign-in limit used: Traefik's X-Real-Ip, else the connection address. */
 export function clientIp(req: Request): string {
@@ -33,6 +46,56 @@ export function failedSignInKey(ip: string): string {
   return `failed-sign-in:${ip}`;
 }
 
+/** Normalised account identifier from the sign-in body, or null when there is none. */
+export function signInAccount(req: Request): string | null {
+  const body = req.body as { email?: unknown } | undefined;
+  const email = body && typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  return email && email.length <= 320 ? email : null;
+}
+
+function accountHash(account: string): string {
+  return crypto.createHash('sha256').update(account).digest('hex');
+}
+
+export function failedSignInAccountKey(account: string): string {
+  return `failed-sign-in-acct:${accountHash(account)}`;
+}
+
+export function failedSignInAccountIpKey(account: string, ip: string): string {
+  return `failed-sign-in-acct-ip:${accountHash(account)}:${ip}`;
+}
+
+type Attempt = Awaited<ReturnType<FailedSignInLimiter['begin']>>;
+type OpenAttempt = Extract<Attempt, { ok: true }>;
+
+/** Starts every limiter that applies. If any refuses, the ones already started are released unrecorded. */
+async function beginAll(req: Request): Promise<{ ok: true; finish: (failed: boolean) => Promise<void> } | { ok: false; retryAfterSeconds: number }> {
+  const ip = clientIp(req);
+  const account = signInAccount(req);
+  const plan: Array<[FailedSignInLimiter, string]> = [[ipLimiter, failedSignInKey(ip)]];
+  if (account) {
+    plan.push([accountAndIpLimiter, failedSignInAccountIpKey(account, ip)]);
+    plan.push([accountLimiter, failedSignInAccountKey(account)]);
+  }
+  const started: OpenAttempt[] = [];
+  for (const [limiter, key] of plan) {
+    const attempt = await limiter.begin(key);
+    if (!attempt.ok) {
+      await Promise.allSettled(started.map((item) => item.finish(false)));
+      return attempt;
+    }
+    started.push(attempt);
+  }
+  return {
+    ok: true,
+    finish: async (failed: boolean) => {
+      const results = await Promise.allSettled(started.map((item) => item.finish(failed)));
+      const rejected = results.find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
+      if (rejected) throw rejected.reason;
+    },
+  };
+}
+
 /** Only wrong credentials (HTTP 401) use the allowance. Successful sign-ins never touch the counter. */
 export async function limitFailedCredentialSignIn(req: Request, res: Response, next: NextFunction): Promise<void> {
   const isCredentialSignIn = req.method === 'POST'
@@ -40,7 +103,7 @@ export async function limitFailedCredentialSignIn(req: Request, res: Response, n
   if (!isCredentialSignIn) return next();
 
   try {
-    const attempt = await limiter.begin(failedSignInKey(clientIp(req)));
+    const attempt = await beginAll(req);
     if (!attempt.ok) {
       res.setHeader('Retry-After', String(attempt.retryAfterSeconds));
       res.setHeader('X-Retry-After', String(attempt.retryAfterSeconds));
