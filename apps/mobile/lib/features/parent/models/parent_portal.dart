@@ -83,7 +83,7 @@ class ParentChild {
         branchId: _str(json['branchId']),
         rollNumber: _str(json['rollNumber']),
         blocked: json['blocked'] == true,
-        attendanceRate: (json['attendanceRate'] as num?)?.toInt() ?? 0,
+        attendanceRate: _num(json['attendanceRate']).toInt(),
         outstanding: _num(json['outstanding']),
         loginId: _str(json['loginId']),
         usesParentPhone: json['usesParentPhone'] == true,
@@ -546,7 +546,7 @@ class ParentPortal {
         messages: _list(json['messages'], ParentMessageItem.fromJson),
         appointments:
             _list(json['appointments'], ParentAppointmentItem.fromJson),
-        bookingWindowHours: (json['bookingWindowHours'] as num?)?.toInt() ?? 24,
+        bookingWindowHours: (json['bookingWindowHours'] == null ? 24 : _num(json['bookingWindowHours']).toInt()),
       );
 
   int get presentCount => attendance.where((record) => record.isPresent).length;
