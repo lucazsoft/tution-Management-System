@@ -304,7 +304,7 @@ class _AcademicCalendarState extends State<AcademicCalendar> {
                   physics: const NeverScrollableScrollPhysics(),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 7,
-                    mainAxisExtent: (48 +
+                    mainAxisExtent: (52 +
                             (MediaQuery.textScalerOf(context)
                                         .scale(1)
                                         .clamp(1, 1.5) -

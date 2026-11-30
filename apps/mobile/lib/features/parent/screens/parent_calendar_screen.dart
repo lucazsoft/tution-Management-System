@@ -55,7 +55,6 @@ class ParentCalendarScreen extends ConsumerWidget {
                       const SizedBox(height: TmsSpace.md),
                       AcademicCalendar(
                         events: upcomingEvents,
-                        showGregorianDates: false,
                       ),
                     ]),
               )),
