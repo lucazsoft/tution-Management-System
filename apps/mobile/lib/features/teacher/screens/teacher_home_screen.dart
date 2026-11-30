@@ -111,8 +111,11 @@ class _TeacherHomeScreenState extends ConsumerState<TeacherHomeScreen> {
         onDestinationSelected: (i) {
           if (i == 2) {
             context.go('/teacher/messages');
+          } else if (i == 3) {
+            // Classes opens today's timetable directly (same as the drawer).
+            context.go('/teacher/timetable');
           } else {
-            // Home, Attendance, Classes and More are tabs of this screen.
+            // Home, Attendance and More are tabs of this screen.
             setState(() => _tab = i < 2 ? i : i - 1);
           }
         },
