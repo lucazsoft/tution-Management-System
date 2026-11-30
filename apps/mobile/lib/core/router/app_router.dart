@@ -77,6 +77,13 @@ String? mobileRoleBoundaryRedirect({
     return '/2fa';
   }
 
+  // Forgot/reset password stay reachable while signed in (opened from the
+  // "Forgot password?" link on the change-password screens).
+  if (isLoggedIn &&
+      (location == '/forgot-password' || location == '/reset-password')) {
+    return null;
+  }
+
   if (!isLoggedIn && !isPublicRoute && !is2FAPending) {
     return '/login';
   }
@@ -151,6 +158,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
 
     routes: <RouteBase>[
+      // Change mobile / email, linked from the Account screen of every role.
+      for (final role in const [
+        'tenant',
+        'branch',
+        'janitor',
+        'teacher',
+        'parent',
+        'student',
+      ]) ...[
+        GoRoute(
+          path: '/$role/change-mobile',
+          builder: (_, __) => const ChangeMobileScreen(),
+        ),
+        GoRoute(
+          path: '/$role/change-email',
+          builder: (_, __) => const ChangeEmailScreen(),
+        ),
+      ],
       GoRoute(
         path: '/auth-loading',
         builder: (_, __) => const Scaffold(
