@@ -21,6 +21,7 @@ class _TeacherNotificationsScreenState
     extends State<TeacherNotificationsScreen> {
   List<PersistentNotification>? _items;
   String? _error;
+  bool _unreadOnly = false;
   StreamSubscription<PushMessage>? _pushes;
 
   @override
@@ -103,7 +104,14 @@ class _TeacherNotificationsScreenState
             ]),
             const Text(
                 'Calendar events, meeting requests, messages, class updates and institution announcements appear here.'),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            if (items != null)
+              NotificationFilterChips(
+                unreadOnly: _unreadOnly,
+                unreadCount: items.where((item) => item.unread).length,
+                onChanged: (value) => setState(() => _unreadOnly = value),
+              ),
+            const SizedBox(height: 12),
             if (items == null && _error == null)
               const Center(child: CircularProgressIndicator())
             else if (_error != null)
@@ -127,12 +135,20 @@ class _TeacherNotificationsScreenState
                       Text('New push notifications will also be saved here.'),
                 ),
               )
+            else if (_unreadOnly && !items.any((item) => item.unread))
+              const Card(
+                child: ListTile(
+                  leading: Icon(Icons.mark_email_read_outlined),
+                  title: Text('All caught up'),
+                  subtitle: Text('No unread notifications.'),
+                ),
+              )
             else
-              ...groupedByReadState(
-                items,
-                isUnread: (item) => item.unread,
-                header: (label) => NotificationGroupHeader(label),
-                build: (item) => Card(
+              // One list, newest first.
+              ...([...items.where((item) => !_unreadOnly || item.unread)]
+                    ..sort((a, b) => notificationSortKey(b.createdAt)
+                        .compareTo(notificationSortKey(a.createdAt))))
+                  .map((item) => Card(
                   color: item.unread
                       ? Theme.of(context).colorScheme.primaryContainer
                       : null,
@@ -156,8 +172,7 @@ class _TeacherNotificationsScreenState
                       }
                     },
                   ),
-                ),
-              ),
+                )),
           ],
         ),
       ),

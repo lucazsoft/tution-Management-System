@@ -129,17 +129,11 @@ class StudentNotificationsScreen extends ConsumerWidget {
               message: 'No unread notifications.',
             )
           else
-            for (final source in NotificationSource.values) ...[
-              if (visible.any((notice) => notice.source == source)) Padding(
-                padding: const EdgeInsets.symmetric(vertical: TmsSpace.sm),
-                child: Text(source == NotificationSource.account ? 'Account updates' : 'Current student alerts',
-                  style: Theme.of(context).textTheme.titleSmall),
-              ),
-              for (final notice in [
-                // Unread first, then read, each newest-first.
-                ...visible.where((n) => n.source == source && !n.isRead),
-                ...visible.where((n) => n.source == source && n.isRead),
-              ]) ...[
+            // One list, newest first (account updates and student alerts
+            // are no longer split into sections).
+            for (final notice in [...visible]..sort((a, b) =>
+                notificationSortKey(b.raw.time)
+                    .compareTo(notificationSortKey(a.raw.time)))) ...[
               Card(
                 color: notice.isRead
                     ? StudentColors.background
@@ -207,7 +201,6 @@ class StudentNotificationsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: TmsSpace.sm),
-              ],
             ],
         ],
       ),
