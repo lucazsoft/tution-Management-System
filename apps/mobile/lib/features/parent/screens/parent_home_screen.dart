@@ -86,7 +86,10 @@ class _NotificationBell extends ConsumerWidget {
           tooltip: 'Notifications',
           onPressed: () async {
             await context.push('/parent/notifications');
-            if (context.mounted) ref.invalidate(inboxUnreadCountProvider);
+            if (!context.mounted) return;
+            // Re-read both counts so the badge matches what was just marked read.
+            ref.invalidate(inboxUnreadCountProvider);
+            await ref.read(parentPortalProvider.notifier).refresh();
           },
           icon: const Icon(Icons.notifications_outlined),
         ),
