@@ -743,8 +743,8 @@ void main() {
         router: router,
       );
 
-      // The bottom-bar "Classes" switches to the in-home class list.
-      await tester.tap(find.byType(NavigationDestination).at(3));
+      // The in-home class list is still reachable at ?tab=classes.
+      router.go('/teacher/home?tab=classes');
       await tester.pumpAndSettle();
       expect(find.text('Assigned classes'), findsOneWidget);
       await tester.tap(find.text('Grade 8 - A'));

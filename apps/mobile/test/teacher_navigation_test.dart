@@ -255,7 +255,7 @@ void main() {
     expect(platformMethod, 'SystemNavigator.pop');
   });
 
-  testWidgets('Classes opens the class list, not the timetable',
+  testWidgets('Classes opens the timetable directly',
       (tester) async {
     await pumpPortal(tester);
     router.go('/teacher/leave');
@@ -268,8 +268,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final uri = router.routeInformationProvider.value.uri;
-    expect(uri.path, '/teacher/home');
-    expect(uri.queryParameters['tab'], 'classes');
-    expect(find.text('Timetable page'), findsNothing);
+    expect(uri.path, '/teacher/timetable');
+    expect(find.text('Timetable page'), findsOneWidget);
   });
 }
