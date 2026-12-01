@@ -6,9 +6,14 @@ import { errorMessage } from '../services/api/client';
 import {
   checkInStudent,
   loadReceptionToday,
+  loadPendingAppointments,
+  decideAppointment,
+  type PendingAppointment,
   type ReceptionAppointment,
   type ReceptionToday,
 } from '../features/reception/receptionService';
+import { nepalDateTimeInputToIso } from '../utils/nepalCalendar';
+import { NepaliDateTimeField } from '../components/calendar/NepaliDateTimeField';
 import { StudentAvatar } from '../components/common/StudentAvatar';
 import '../features/reception/reception.css';
 
@@ -32,6 +37,34 @@ export function StaffReceptionPage() {
   const [loadError, setLoadError] = useState('');
   const [checkingIn, setCheckingIn] = useState<string | null>(null);
 
+  const [pending, setPending] = useState<PendingAppointment[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingTime, setPendingTime] = useState('');
+  const [pendingNote, setPendingNote] = useState('');
+  const [deciding, setDeciding] = useState(false);
+
+  const refreshPending = async () => {
+    try { setPending((await loadPendingAppointments()).appointments); } catch { setPending([]); }
+  };
+
+  const decidePending = async (item: PendingAppointment, action: 'APPROVE' | 'REJECT') => {
+    setDeciding(true);
+    try {
+      await decideAppointment(item.id, {
+        action,
+        scheduledTime: action === 'APPROVE' ? nepalDateTimeInputToIso(pendingTime) : undefined,
+        remarks: pendingNote.trim(),
+      });
+      showToast(action === 'APPROVE' ? 'Appointment scheduled. The parent and staff were notified.' : 'Appointment request rejected.', 'success');
+      setPendingId(null); setPendingTime(''); setPendingNote('');
+      await Promise.all([refreshPending(), refresh()]);
+    } catch (error) {
+      showToast(errorMessage(error), 'error');
+    } finally {
+      setDeciding(false);
+    }
+  };
+
   const refresh = async () => {
     setLoading(true);
     setLoadError('');
@@ -44,7 +77,7 @@ export function StaffReceptionPage() {
     }
   };
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); void refreshPending(); }, []);
 
   const visibleRoster = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -160,7 +193,24 @@ export function StaffReceptionPage() {
 
       {view === 'appointments' ? (
         <section className="reception-workspace" role="tabpanel">
-          <div className="reception-toolbar"><div><h3>Accepted appointments</h3><p>Approved and confirmed parent visits for the next 30 days. Verify the visitor and direct them on arrival.</p></div><span className="read-only-chip"><span className="material-symbols-outlined">visibility</span> Read only</span></div>
+          {pending.length ? <div className="appointment-list" aria-label="Pending appointment requests">
+            <div className="reception-toolbar"><div><h3>Pending requests</h3><p>Parent requests waiting for approval. Choose the confirmed time and approve or reject.</p></div></div>
+            {pending.map((item) => (
+              <article key={item.id} className="appointment-row" style={{ display: 'grid', gap: 8 }}>
+                <div><strong>{item.parentName}</strong><span>Re: {item.studentName}{item.parentPhone ? ` · ${item.parentPhone}` : ''}</span><span>{item.remarks || 'No description provided.'}</span></div>
+                {pendingId === item.id ? <div style={{ display: 'grid', gap: 8 }}>
+                  <NepaliDateTimeField label="Confirmed appointment" value={pendingTime} onChange={setPendingTime} />
+                  <label>Note for parent<textarea value={pendingNote} onChange={(e) => setPendingNote(e.target.value)} style={{ width: '100%', minHeight: 64 }} /></label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" disabled={deciding || !pendingTime} onClick={() => void decidePending(item, 'APPROVE')}>Approve and schedule</button>
+                    <button type="button" disabled={deciding || !pendingNote.trim()} onClick={() => void decidePending(item, 'REJECT')}>Reject</button>
+                    <button type="button" disabled={deciding} onClick={() => setPendingId(null)}>Cancel</button>
+                  </div>
+                </div> : <button type="button" onClick={() => { setPendingId(item.id); setPendingTime(''); setPendingNote(''); }}>Review request</button>}
+              </article>
+            ))}
+          </div> : null}
+          <div className="reception-toolbar"><div><h3>Accepted appointments</h3><p>Approved and confirmed parent visits for the next 30 days. Verify the visitor and direct them on arrival.</p></div></div>
           {data.appointments.length ? <div className="appointment-list">{data.appointments.map((item) => (
             <article key={item.id} className="appointment-row">
               <time dateTime={item.scheduledTime}><span style={{ display: 'block', fontSize: 12 }}>{new Intl.DateTimeFormat('en-NP', { month: 'short', day: 'numeric' }).format(new Date(item.scheduledTime))}</span>{TIME_FORMAT.format(new Date(item.scheduledTime))}</time>

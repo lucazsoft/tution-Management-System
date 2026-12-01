@@ -184,6 +184,24 @@ router.post('/respond/:appointmentId', authMiddleware, async (req: TenantRequest
         notificationDelivered = false;
       }
     }
+    // A scheduled meeting also notifies the staff attendees (not the actor),
+    // so a front-desk approval does not leave the Branch Admin or teacher unaware.
+    if (result.notify && result.appointment.status === 'CONFIRMED') {
+      try {
+        const attendees = (Array.isArray(result.appointment.participantIds)
+          ? result.appointment.participantIds
+          : [result.appointment.teacherId]).filter((id): id is string => typeof id === 'string');
+        const recipients = [...new Set([result.appointment.teacherId, ...attendees])].filter((id) => id !== req.user!.id);
+        const when = result.appointment.scheduledTime.toLocaleString('en-NP', { timeZone: 'Asia/Kathmandu' });
+        const delivered = await notifyAppointmentUsers(
+          req.tenantId!, recipients, 'Meeting scheduled',
+          `A parent meeting is scheduled for ${when}.`, '/teacher/meetings', result.appointment.id,
+        );
+        notificationDelivered = notificationDelivered && delivered;
+      } catch {
+        notificationDelivered = false;
+      }
+    }
     return res.json({ message: 'Appointment decision recorded.', appointment: result.appointment, notificationDelivered });
   } catch (error) {
     if (error instanceof AppointmentDecisionError) return res.status(error.status).json({ error: error.message });

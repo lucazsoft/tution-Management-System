@@ -116,6 +116,37 @@ router.get('/today', authMiddleware, async (req: TenantRequest, res: Response) =
   }
 });
 
+// Parent requests addressed to this branch's Branch Admin. The front desk may
+// approve or reject them through POST /api/appointments/respond/:id.
+router.get('/appointments/pending', authMiddleware, async (req: TenantRequest, res: Response) => {
+  const branchId = receptionistBranch(req, res);
+  if (!branchId) return;
+  try {
+    const appointments = await prisma.appointment.findMany({
+      where: {
+        tenantId: req.tenantId!,
+        status: 'REQUESTED',
+        teacher: { userRoles: { some: { branchId, role: { name: 'Branch Admin' } } } },
+        student: { enrollments: { some: { status: { in: ['ACTIVE', 'BLOCKED'] }, class: { branchId } } } },
+      },
+      select: {
+        id: true, scheduledTime: true, remarks: true,
+        requestedBy: { select: { firstName: true, lastName: true, phone: true } },
+        student: { select: { user: { select: { firstName: true, lastName: true } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json({ appointments: appointments.map((item) => ({
+      id: item.id, scheduledTime: item.scheduledTime, remarks: item.remarks,
+      parentName: `${item.requestedBy.firstName} ${item.requestedBy.lastName}`.trim(),
+      parentPhone: item.requestedBy.phone,
+      studentName: `${item.student.user.firstName} ${item.student.user.lastName}`.trim(),
+    })) });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load pending appointment requests.' });
+  }
+});
+
 router.post('/students/:studentId/check-in', authMiddleware, async (req: TenantRequest, res: Response) => {
   const branchId = receptionistBranch(req, res);
   if (!branchId) return;
