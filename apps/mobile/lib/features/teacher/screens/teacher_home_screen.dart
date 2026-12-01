@@ -1320,11 +1320,15 @@ class _MoreTab extends StatelessWidget {
           ),
           onTap: () => context.push('/teacher/daily-updates'),
         ),
-        const ListTile(
-          leading: Icon(Icons.receipt_long_outlined),
-          title: Text('Salary slips'),
-          subtitle: Text('Coming from the web teacher panel'),
-          enabled: false,
+        ListTile(
+          leading: const Icon(Icons.receipt_long_outlined),
+          title: const Text('Salary slips'),
+          subtitle: Text(
+            workspace.payrolls.isEmpty
+                ? 'Pay history appears after the first salary calculation'
+                : 'Latest: ${workspace.payrolls.first.statusLabel}',
+          ),
+          onTap: () => context.push('/teacher/salary-slips'),
         ),
       ],
     );
