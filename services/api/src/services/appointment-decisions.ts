@@ -101,6 +101,17 @@ export async function decideAppointment(actor: UserPayload, id: string, input: a
         const date = new Date(scheduledTime || alternativeSlot || appointment.scheduledTime);
         if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new AppointmentDecisionError(422, 'Choose a valid future appointment date and time.');
         updated = await tx.appointment.update({ where: { id }, data: { scheduledTime: date, status: 'CONFIRMED', responseRemarks, alternativeTime: null, proposedById: null, participantApprovals: { [appointment.teacherId]: 'APPROVED' } } });
+      } else if (!participants.includes(actor.id) && (staffAccess || receptionAccess)) {
+        // Front desk / admin override after consulting the teacher outside the
+        // system (chat or in person). Approves for every invited participant.
+        const approver = receptionAccess && !staffAccess ? 'front desk' : 'admin';
+        const date = new Date(scheduledTime || appointment.scheduledTime);
+        if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new AppointmentDecisionError(422, 'Choose a valid future appointment date and time.');
+        const note = [responseRemarks, `Approved by ${approver}.`].filter(Boolean).join(' ');
+        updated = await tx.appointment.update({ where: { id }, data: {
+          scheduledTime: date, status: 'CONFIRMED', responseRemarks: note, alternativeTime: null, proposedById: null,
+          participantApprovals: Object.fromEntries(participants.map(person => [person, 'APPROVED'])) as Prisma.InputJsonObject,
+        } });
       } else {
         if (!participants.includes(actor.id)) throw new AppointmentDecisionError(403, 'Only invited teachers may approve their participation.');
         const approvals = { ...((appointment.participantApprovals as Record<string, string> | null) ?? {}) };

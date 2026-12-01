@@ -194,10 +194,10 @@ export function StaffReceptionPage() {
       {view === 'appointments' ? (
         <section className="reception-workspace" role="tabpanel">
           {pending.length ? <div className="appointment-list" aria-label="Pending appointment requests">
-            <div className="reception-toolbar"><div><h3>Pending requests</h3><p>Parent requests waiting for approval. Choose the confirmed time and approve or reject.</p></div></div>
+            <div className="reception-toolbar"><div><h3>Pending requests</h3><p>Parent requests waiting for the teacher or staff member. You can approve or reject on their behalf after checking with them.</p></div></div>
             {pending.map((item) => (
               <article key={item.id} className="appointment-row" style={{ display: 'grid', gap: 8 }}>
-                <div><strong>{item.parentName}</strong><span>Re: {item.studentName}{item.parentPhone ? ` · ${item.parentPhone}` : ''}</span><span>{item.remarks || 'No description provided.'}</span></div>
+                <div><strong>{item.parentName}</strong><span>For {item.attendeeName} · re: {item.studentName}{item.parentPhone ? ` · ${item.parentPhone}` : ''}</span><span>{item.remarks || 'No description provided.'}</span></div>
                 {pendingId === item.id ? <div style={{ display: 'grid', gap: 8 }}>
                   <NepaliDateTimeField label="Confirmed appointment" value={pendingTime} onChange={setPendingTime} />
                   <label>Note for parent<textarea value={pendingNote} onChange={(e) => setPendingNote(e.target.value)} style={{ width: '100%', minHeight: 64 }} /></label>

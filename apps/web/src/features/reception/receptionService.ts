@@ -47,6 +47,7 @@ export interface PendingAppointment {
   remarks: string | null;
   parentName: string;
   parentPhone: string | null;
+  attendeeName: string;
   studentName: string;
 }
 
