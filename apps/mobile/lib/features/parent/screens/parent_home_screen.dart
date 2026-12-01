@@ -8,7 +8,6 @@ import 'package:tms_mobile/core/notifications/inbox_unread_provider.dart';
 import 'package:tms_mobile/core/theme/app_theme.dart';
 import 'package:tms_mobile/features/parent/models/parent_portal.dart';
 import 'package:tms_mobile/features/parent/viewmodels/parent_portal_viewmodel.dart';
-import 'package:tms_mobile/features/parent/widgets/child_login_card.dart';
 import 'package:tms_mobile/features/parent/widgets/child_switcher_bar.dart';
 import 'package:tms_mobile/features/parent/widgets/parent_navigation.dart';
 import 'package:tms_mobile/features/parent/widgets/parent_portal_state_view.dart';
@@ -40,10 +39,6 @@ class ParentHomeScreen extends ConsumerWidget {
                 children: [
                   const ChildSwitcherBar(),
                   const SizedBox(height: TmsSpace.md),
-                  if (child.loginId.isNotEmpty) ...[
-                    ChildLoginCard(child: child),
-                    const SizedBox(height: TmsSpace.md),
-                  ],
                   _DayHero(child: child, attendance: portal.attendance),
                   const SizedBox(height: TmsSpace.md),
                   _SummaryGrid(portal: portal, child: child),
@@ -331,29 +326,7 @@ class _DayHeroState extends State<_DayHero> {
                         ),
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0x30FFFFFF)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(nepaliDateLabel(_now),
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 2),
-                            Text('${nepalClockLabel(_now)} · Nepal time',
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 11)),
-                          ],
-                        ),
-                      ),
+                      Flexible(child: HeroDateChip(now: _now),),
                     ],
                   ),
                   const SizedBox(height: TmsSpace.md),

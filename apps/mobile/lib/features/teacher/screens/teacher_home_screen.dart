@@ -332,7 +332,7 @@ class _TodayTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = workspace.todayClasses;
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       children: [
         _ClockCard(workspace: workspace, onPressed: onClockAttendance),
         const SizedBox(height: 16),
@@ -1039,7 +1039,7 @@ class _ClockCardState extends State<_ClockCard> {
             end: Alignment.bottomRight,
             colors: [Color(0xFF082F5B), Color(0xFF1769B0)],
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF0B3969).withValues(alpha: .22),
@@ -1056,13 +1056,14 @@ class _ClockCardState extends State<_ClockCard> {
               child: Icon(Icons.circle, size: 142, color: Color(0x14FFFFFF)),
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final icon = Container(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: .14),
@@ -1075,61 +1076,12 @@ class _ClockCardState extends State<_ClockCard> {
                           color: widget.workspace.checkedIn
                               ? const Color(0xFF7EE2A8)
                               : Colors.white,
-                          size: 26,
+                          size: 25,
                         ),
-                      );
-                      final dateTime = Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0x30FFFFFF)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              nepaliDateLabel(_now),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${nepalClockLabel(_now)} · Nepal time',
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      );
-
-                      if (constraints.maxWidth < 360) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Align(alignment: Alignment.centerLeft, child: icon),
-                            const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: dateTime,
-                            ),
-                          ],
-                        );
-                      }
-
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          icon,
-                          const Spacer(),
-                          dateTime,
-                        ],
-                      );
-                    },
+                      ),
+                      const Spacer(),
+                      Flexible(child: HeroDateChip(now: _now),),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Text(

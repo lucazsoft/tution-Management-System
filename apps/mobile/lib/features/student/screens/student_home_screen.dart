@@ -781,89 +781,29 @@ class _StudentWelcomeCardState extends State<_StudentWelcomeCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final icon = Container(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: .14),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: const Icon(Icons.school_rounded,
-                                  color: Colors.white, size: 26),
-                            );
-                            final dateAndClock = Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: .12),
-                                borderRadius: BorderRadius.circular(14),
-                                border:
-                                    Border.all(color: const Color(0x30FFFFFF)),
+                                  color: Colors.white, size: 25),
+                            ),
+                            const Spacer(),
+                            Flexible(
+                              child: HeroDateChip(
+                                now: _now,
+                                dateKey:
+                                    const ValueKey('student-home-nepali-date'),
+                                clockKey:
+                                    const ValueKey('student-home-nepal-clock'),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    nepaliDateLabel(_now),
-                                    key: const ValueKey(
-                                        'student-home-nepali-date'),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Wrap(
-                                    alignment: WrapAlignment.end,
-                                    spacing: 4,
-                                    runSpacing: 2,
-                                    children: [
-                                      Text(
-                                        nepalClockLabel(_now),
-                                        key: const ValueKey(
-                                            'student-home-nepal-clock'),
-                                        style: const TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 11),
-                                      ),
-                                      const Text('Nepal time',
-                                          style: TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 11)),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-
-                            if (constraints.maxWidth < 360) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: icon,
-                                  ),
-                                  const SizedBox(height: TmsSpace.sm),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: dateAndClock,
-                                  ),
-                                ],
-                              );
-                            }
-
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                icon,
-                                const Spacer(),
-                                dateAndClock,
-                              ],
-                            );
-                          },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: TmsSpace.md),
                         Text(

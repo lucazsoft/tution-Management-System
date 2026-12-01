@@ -162,3 +162,52 @@ class _NepalDateTimeHeaderState extends State<NepalDateTimeHeader> {
     );
   }
 }
+
+
+/// Date and clock chip shared by the parent, student and teacher hero cards,
+/// so it sits in the same top-right spot on every role's home screen.
+class HeroDateChip extends StatelessWidget {
+  const HeroDateChip({
+    super.key,
+    required this.now,
+    this.dateKey,
+    this.clockKey,
+  });
+
+  final DateTime now;
+  final Key? dateKey;
+  final Key? clockKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x30FFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nepaliDateLabel(now),
+            key: dateKey,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${nepalClockLabel(now)} · Nepal time',
+            key: clockKey,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+}
