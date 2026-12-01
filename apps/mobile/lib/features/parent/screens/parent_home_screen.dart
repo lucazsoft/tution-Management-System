@@ -326,7 +326,7 @@ class _DayHeroState extends State<_DayHero> {
                         ),
                       ),
                       const Spacer(),
-                      HeroDateChip(now: _now),
+                      Flexible(child: HeroDateChip(now: _now),),
                     ],
                   ),
                   const SizedBox(height: TmsSpace.md),

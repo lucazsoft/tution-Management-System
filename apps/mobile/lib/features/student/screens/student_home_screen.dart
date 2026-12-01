@@ -794,12 +794,14 @@ class _StudentWelcomeCardState extends State<_StudentWelcomeCard> {
                                   color: Colors.white, size: 25),
                             ),
                             const Spacer(),
-                            HeroDateChip(
-                              now: _now,
-                              dateKey:
-                                  const ValueKey('student-home-nepali-date'),
-                              clockKey:
-                                  const ValueKey('student-home-nepal-clock'),
+                            Flexible(
+                              child: HeroDateChip(
+                                now: _now,
+                                dateKey:
+                                    const ValueKey('student-home-nepali-date'),
+                                clockKey:
+                                    const ValueKey('student-home-nepal-clock'),
+                              ),
                             ),
                           ],
                         ),

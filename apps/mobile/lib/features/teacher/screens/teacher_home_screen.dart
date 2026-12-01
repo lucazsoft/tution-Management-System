@@ -1080,7 +1080,7 @@ class _ClockCardState extends State<_ClockCard> {
                         ),
                       ),
                       const Spacer(),
-                      HeroDateChip(now: _now),
+                      Flexible(child: HeroDateChip(now: _now),),
                     ],
                   ),
                   const SizedBox(height: 16),
