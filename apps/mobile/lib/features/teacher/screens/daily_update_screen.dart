@@ -1,7 +1,6 @@
 /// Dedicated daily class update flow for teacher sessions.
 library;
 
-import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tms_mobile/features/teacher/models/teacher_portal_dto.dart';
@@ -57,7 +56,7 @@ class _DailyUpdateScreenState extends State<DailyUpdateScreen> {
     final dateLabel = pending.date == null
         ? 'Today'
         : pending.date!.toLocal().toString().split(' ').first;
-    return PortalBackScope(child: Scaffold(
+    return Scaffold(
       appBar: AppBar(
         title: Text(
           'Daily Update',
@@ -118,6 +117,6 @@ class _DailyUpdateScreenState extends State<DailyUpdateScreen> {
           ],
         ),
       ),
-    ));
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1544,11 +1545,22 @@ class _TeacherDailyUpdatesScreenState
             const Divider(height: 22),
 
             if (rawTopics.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'No syllabus topics recorded for this class.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'No syllabus topics are set up for this class yet, so there is nothing to update here. Add chapters and topics in the Syllabus tracker, then come back to record today\'s progress.',
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/teacher/syllabus'),
+                      icon: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: const Text('Open Syllabus tracker'),
+                    ),
+                  ],
                 ),
               )
             else ...[
