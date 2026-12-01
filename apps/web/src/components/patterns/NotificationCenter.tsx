@@ -128,7 +128,8 @@ export function NotificationCenter() {
     // '/branch/home' is the mobile app's route; on the web it has no page.
     const path = notice.destination === '/branch/home' && /appointment/i.test(notice.title)
       ? '/branch/appointments'
-      : notice.destination === '/branch/home' ? '/branch/dashboard' : notice.destination;
+      : notice.destination === '/branch/home' ? '/branch/dashboard'
+      : notice.destination === '/teacher/meetings' ? '/teacher/dashboard' : notice.destination; // meetings screen is mobile-only
     if (path?.startsWith('/') && !path.startsWith('//') && new URL(path, window.location.origin).origin === window.location.origin) {
       setOpen(false); navigate(path);
     }
