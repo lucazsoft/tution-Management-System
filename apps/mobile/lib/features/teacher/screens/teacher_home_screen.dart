@@ -5,6 +5,7 @@
 /// offline banner shows when connectivity drops but cached data exists.
 library;
 
+import 'package:tms_mobile/shared/widgets/badge_count.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nepali_utils/nepali_utils.dart';
 import 'package:tms_mobile/core/sync/sync.dart';
+import 'package:tms_mobile/core/notifications/inbox_unread_provider.dart';
 
 import 'package:tms_mobile/core/theme/app_colors.dart';
 import 'package:tms_mobile/features/teacher/models/teacher_models.dart';
@@ -90,11 +92,27 @@ class _TeacherHomeScreenState extends ConsumerState<TeacherHomeScreen> {
                   tooltip: 'Timetable',
                   onPressed: () => context.push('/teacher/timetable'),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.notifications_outlined),
-                  tooltip: 'Notifications',
-                  onPressed: () => context.push('/teacher/notifications'),
-                ),
+                Consumer(builder: (context, ref, _) {
+                  final unread =
+                      ref.watch(inboxUnreadCountProvider).valueOrNull ?? 0;
+                  return Semantics(
+                    label: '$unread unread notifications',
+                    button: true,
+                    child: Badge(
+                      isLabelVisible: unread > 0,
+                      label: Text(badgeCountLabel(unread)),
+                      child: IconButton(
+                        icon: const Icon(Icons.notifications_outlined),
+                        tooltip: 'Notifications',
+                        onPressed: () async {
+                          await context.push('/teacher/notifications');
+                          // Re-read the count so it matches what was just read.
+                          ref.invalidate(inboxUnreadCountProvider);
+                        },
+                      ),
+                    ),
+                  );
+                }),
               ]
             : null,
       ),

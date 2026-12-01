@@ -1,3 +1,4 @@
+import 'package:tms_mobile/shared/widgets/badge_count.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:tms_mobile/core/theme/app_theme.dart';
@@ -118,7 +119,7 @@ class ConversationTile extends StatelessWidget {
                       ),
                       if (unreadCount > 0) ...[
                         const SizedBox(width: 8),
-                        Badge(label: Text('$unreadCount')),
+                        Badge(label: Text(badgeCountLabel(unreadCount))),
                       ],
                     ]),
                   ],

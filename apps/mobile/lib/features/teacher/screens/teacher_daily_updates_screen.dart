@@ -1,3 +1,4 @@
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -1055,7 +1056,7 @@ class _TeacherDailyUpdatesScreenState
       }
     }
 
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(
         title: Text(
           'Daily Updates',
@@ -1295,7 +1296,7 @@ class _TeacherDailyUpdatesScreenState
         ),
       ),
       bottomNavigationBar: _buildBottomPublishBar(readyToPublish),
-    );
+    ));
   }
 
   Widget _buildBottomPublishBar(

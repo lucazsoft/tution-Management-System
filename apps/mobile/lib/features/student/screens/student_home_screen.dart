@@ -1,3 +1,4 @@
+import 'package:tms_mobile/shared/widgets/badge_count.dart';
 import 'dart:async';
 
 import 'package:tms_mobile/core/notifications/inbox_unread_provider.dart';
@@ -77,7 +78,7 @@ class StudentHomeScreen extends ConsumerWidget {
           button: true,
           child: Badge(
             isLabelVisible: unread > 0,
-            label: Text('$unread'),
+            label: Text(badgeCountLabel(unread)),
             child: IconButton(
               tooltip: 'Notifications',
               onPressed: () async {
