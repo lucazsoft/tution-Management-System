@@ -1,3 +1,4 @@
+import 'package:tms_mobile/shared/widgets/badge_count.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tms_mobile/core/adaptive/breakpoints.dart';
@@ -133,7 +134,7 @@ class _BranchAdminHomeScreenState extends ConsumerState<BranchAdminHomeScreen> {
             tooltip: 'Pending Approvals',
             icon: Badge(
               isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
+              label: Text(badgeCountLabel(pendingCount)),
               child: const Icon(Icons.notifications_outlined),
             ),
             onPressed: () => setState(() => _selectedIndex = 1),
@@ -157,7 +158,7 @@ class _BranchAdminHomeScreenState extends ConsumerState<BranchAdminHomeScreen> {
         AdaptiveNavigationDestination(
           icon: Badge(
             isLabelVisible: pendingCount > 0,
-            label: Text('$pendingCount'),
+            label: Text(badgeCountLabel(pendingCount)),
             child: const Icon(Icons.fact_check_outlined),
           ),
           selectedIcon: const Icon(Icons.fact_check_rounded),

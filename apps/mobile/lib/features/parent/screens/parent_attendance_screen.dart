@@ -44,11 +44,17 @@ class _ParentAttendanceScreenState
                   : Icons.format_list_bulleted_rounded,
             ),
             tooltip:
-                _view == _AttendanceView.list ? 'Compact view' : 'List view',
+                _view == _AttendanceView.list
+                ? 'Compact view'
+                : 'Full day-by-day list',
             onPressed: () => setState(() {
-              _view = _view == _AttendanceView.list
-                  ? _AttendanceView.compact
-                  : _AttendanceView.list;
+              if (_view == _AttendanceView.list) {
+                _view = _AttendanceView.compact;
+              } else {
+                // The list icon opens the full day-by-day list.
+                _view = _AttendanceView.list;
+                _period = _AttendancePeriod.all;
+              }
             }),
           ),
         ],
