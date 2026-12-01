@@ -1356,10 +1356,13 @@ class _TeacherDailyUpdatesScreenState
                             : const Color(0xFFD97706),
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      Flexible(
+                        child: Text(
                         _isDraftSaved
                             ? 'Saved in draft'
                             : 'Auto-saving...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1367,6 +1370,7 @@ class _TeacherDailyUpdatesScreenState
                               ? const Color(0xFF16A34A)
                               : const Color(0xFFD97706),
                         ),
+                      ),
                       ),
                     ],
                   ),
