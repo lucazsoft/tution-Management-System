@@ -125,6 +125,7 @@ class ParentMessageItem {
       required this.sender,
       required this.text,
       required this.time,
+      this.unread = false,
       this.occurredAt});
   factory ParentMessageItem.fromJson(Map<String, dynamic> json) =>
       ParentMessageItem(
@@ -134,7 +135,9 @@ class ParentMessageItem {
           sender: _str(json['sender']),
           text: _str(json['text']),
           time: _str(json['time']),
+          unread: json['unread'] == true,
           occurredAt: DateTime.tryParse(_str(json['occurredAt'])));
+  final bool unread;
   final String id;
   final String childId;
   final String teacherId;
@@ -556,5 +559,6 @@ class ParentPortal {
       .where((invoice) => invoice.isDue)
       .fold(0, (sum, invoice) => sum + invoice.netPayable);
 
+  int get unreadMessageCount => messages.where((m) => m.unread).length;
   int get unreadCount => notifications.where((item) => item.unread).length;
 }

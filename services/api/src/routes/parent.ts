@@ -370,6 +370,7 @@ router.get('/portal', authMiddleware, async (req: TenantRequest, res: Response) 
       teacherId: message.senderId === req.user!.id ? message.receiverId : message.senderId,
       sender: message.senderId === req.user!.id ? 'Parent' : 'Teacher',
       text: message.messageText, time: formatDate(message.createdAt), occurredAt: message.createdAt.toISOString(),
+      unread: message.receiverId === req.user!.id && !message.readAt,
       }));
     const generatedNotifications = [
       ...student.invoices.filter((invoice) => invoice.status === 'OVERDUE' || (invoice.status === 'UNPAID' && invoice.dueDate.getTime() - Date.now() <= 3 * 86400000)).map((invoice) => ({
