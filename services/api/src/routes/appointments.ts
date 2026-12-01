@@ -429,10 +429,13 @@ router.get('/branch', authMiddleware, async (req: TenantRequest, res: Response) 
   try {
     const appointments = await prisma.appointment.findMany({
       where: {
-        tenantId: req.tenantId!, teacherId: req.user!.id,
+        tenantId: req.tenantId!,
+        // Admins see every appointment in the branch (including ones a teacher
+        // approved alone); scope=mine keeps the old "addressed to me" view.
+        ...(req.query.scope === 'mine' ? { teacherId: req.user!.id } : {}),
         student: { enrollments: { some: { status: { in: ['ACTIVE', 'BLOCKED'] }, class: { branchId } } } },
       },
-      include: { requestedBy: { select: { firstName: true, lastName: true, phone: true } }, student: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      include: { teacher: { select: { firstName: true, lastName: true } }, requestedBy: { select: { firstName: true, lastName: true, phone: true } }, student: { include: { user: { select: { firstName: true, lastName: true } } } } },
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
     });
     return res.json({ appointments: appointments.map((appointment) => ({
