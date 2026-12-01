@@ -206,6 +206,10 @@ export function PeopleDirectory() {
       showToast('Select the student linked to this parent.', 'error');
       return;
     }
+    if (form.phone.replace(/\D/g, '').length < 7) {
+      showToast('Enter a valid mobile number.', 'error');
+      return;
+    }
     const isStaff = STAFF_ROLES.includes(form.role);
     const compensationAmount = Number(form.contractType === 'FIXED' ? form.baseMonthlySalary : form.hourlyRate);
     if (isStaff && (!Number.isFinite(compensationAmount) || compensationAmount <= 0)) {
@@ -464,8 +468,8 @@ export function PeopleDirectory() {
                 </div>
 
                 <div className="people-field">
-                  <label htmlFor="people-phone">Phone <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>(optional)</span></label>
-                  <input id="people-phone" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setField('phone', e.target.value)} placeholder="98XXXXXXXX" inputMode="tel" />
+                  <label htmlFor="people-phone">Mobile number *</label>
+                  <input id="people-phone" required type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setField('phone', e.target.value)} placeholder="98XXXXXXXX" inputMode="tel" />
                 </div>
 
                 <div className="people-field">
