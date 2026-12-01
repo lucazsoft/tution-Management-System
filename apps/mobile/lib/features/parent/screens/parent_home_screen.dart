@@ -576,7 +576,8 @@ class _SummaryGrid extends StatelessWidget {
           '${portal.appointments.length}',
           () => context.push('/parent/appointments')),
       _SummaryItem(Icons.forum_outlined, 'Messages',
-          '${portal.messages.length}', () => context.push('/parent/messages')),
+          '${portal.unreadMessageCount} new',
+          () => context.push('/parent/messages')),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
