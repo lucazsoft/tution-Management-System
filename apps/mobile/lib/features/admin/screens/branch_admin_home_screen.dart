@@ -1,3 +1,4 @@
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:tms_mobile/shared/widgets/badge_count.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,7 +112,11 @@ class _BranchAdminHomeScreenState extends ConsumerState<BranchAdminHomeScreen> {
     final pendingCount =
         _leaveRequests.where((r) => r['status'] == 'PENDING').length;
 
-    return AdaptiveScaffold(
+    return PortalBackScope(onBack: () {
+        if (_selectedIndex == 0) return false;
+        setState(() => _selectedIndex = 0);
+        return true;
+      }, child: AdaptiveScaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +195,7 @@ class _BranchAdminHomeScreenState extends ConsumerState<BranchAdminHomeScreen> {
         }
       },
       sidebar: canShowSidebar ? _buildSidebar(pendingCount) : null,
-    );
+    ));
   }
 
   Widget _buildOverviewTab(BuildContext context, int pendingCount) {

@@ -9,6 +9,7 @@
 /// with wider padding on screens >= 700 logical pixels wide.
 library;
 
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tms_mobile/core/theme/app_colors.dart';
@@ -80,7 +81,7 @@ class _JanitorTaskDetailScreenState
       _completionNoteController.text = task.completionNote!;
     }
 
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(title: const Text('Task details')),
       body: SafeArea(
         child: Center(
@@ -151,7 +152,7 @@ class _JanitorTaskDetailScreenState
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

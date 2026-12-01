@@ -17,6 +17,7 @@
 /// fee overrides, emergency-out, appointment respond, petty-cash L1 reject.
 library;
 
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,7 +52,7 @@ class BranchHomeScreen extends ConsumerWidget {
       },
     );
 
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(
         title: const Text('Branch Manager'),
         actions: [
@@ -87,7 +88,7 @@ class BranchHomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _body(

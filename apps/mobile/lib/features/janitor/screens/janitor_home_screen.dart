@@ -8,6 +8,7 @@
 /// with wider padding on screens >= 700 logical pixels wide.
 library;
 
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -67,7 +68,7 @@ class _JanitorHomeScreenState extends ConsumerState<JanitorHomeScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final activeCount = state.tasks.where((task) => !task.isCompleted).length;
 
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(
         title: const Text('My tasks'),
         actions: [
@@ -116,7 +117,7 @@ class _JanitorHomeScreenState extends ConsumerState<JanitorHomeScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _body(
