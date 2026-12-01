@@ -198,6 +198,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else {
       await _credentialsStore.clear();
     }
+    // Remember me also keeps the session across app restarts. Only the
+    // server session cookie is kept (in secure storage), never the password.
+    await _credentialsStore.setStaySignedIn(_rememberMe);
   }
 
   void _clearErrorOnEdit(String _) {

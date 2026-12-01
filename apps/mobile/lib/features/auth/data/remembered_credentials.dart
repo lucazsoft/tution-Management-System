@@ -12,6 +12,7 @@ class RememberedCredentialsStore {
 
   static const _emailKey = 'remembered_login_email';
   static const _passwordKey = 'remembered_login_password';
+  static const _staySignedInKey = 'stay_signed_in';
   final FlutterSecureStorage _storage;
 
   Future<RememberedCredentials?> read() async {
@@ -30,6 +31,20 @@ class RememberedCredentialsStore {
     await _storage.write(key: _emailKey, value: email);
     await _storage.delete(key: _passwordKey);
   }
+
+  /// Whether the signed-in session should survive an app restart. A missing
+  /// value means yes, so people who signed in before this option existed stay
+  /// signed in. Fails open to true when secure storage is unavailable.
+  Future<bool> staySignedIn() async {
+    try {
+      return await _storage.read(key: _staySignedInKey) != 'false';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> setStaySignedIn(bool value) =>
+      _storage.write(key: _staySignedInKey, value: value ? 'true' : 'false');
 
   Future<void> clear() async {
     await _storage.delete(key: _emailKey);

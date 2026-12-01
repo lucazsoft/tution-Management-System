@@ -5,7 +5,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 
+import 'dart:io' show Directory;
+
 import 'api_exception.dart';
+import 'secure_cookie_storage.dart';
 import 'correlation_id.dart';
 import 'retry_policy.dart';
 import 'web_credentials_adapter.dart';
@@ -81,10 +84,14 @@ class ApiClient {
     if (!kIsWeb) {
       // MOB-004: persist session cookies across restarts so the Better Auth
       // session survives app relaunch. Web keeps an in-memory jar.
-      final supportDir = await getApplicationSupportDirectory();
-      _cookieJar = PersistCookieJar(
-        storage: FileStorage('${supportDir.path}/cookies'),
-      );
+      // The cookie now lives in secure storage; an older plain-file jar from
+      // previous builds is deleted (users sign in once after updating).
+      try {
+        final supportDir = await getApplicationSupportDirectory();
+        final oldJar = Directory('${supportDir.path}/cookies');
+        if (await oldJar.exists()) await oldJar.delete(recursive: true);
+      } catch (_) {}
+      _cookieJar = PersistCookieJar(storage: SecureCookieStorage());
       // CookieManager must run first so the session cookie is attached
       // before any other interceptor sees the request.
       dio.interceptors.insert(0, CookieManager(_cookieJar!));
