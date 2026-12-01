@@ -930,7 +930,9 @@ class _TeacherDailyUpdatesScreenState
         syllabusId: item.topic.syllabusId,
         topicId: item.topic.id,
         status: item.status,
-        notes: item.notes?.trim(),
+        // Read the latest typed note: `readyItems` was captured at the last
+        // rebuild and can be stale if Publish is tapped right after typing.
+        notes: (_notesPerTopic[item.topic.id] ?? item.notes)?.trim(),
       );
 
       if (success) {
@@ -1356,10 +1358,13 @@ class _TeacherDailyUpdatesScreenState
                             : const Color(0xFFD97706),
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      Flexible(
+                        child: Text(
                         _isDraftSaved
                             ? 'Saved in draft'
                             : 'Auto-saving...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1367,6 +1372,7 @@ class _TeacherDailyUpdatesScreenState
                               ? const Color(0xFF16A34A)
                               : const Color(0xFFD97706),
                         ),
+                      ),
                       ),
                     ],
                   ),
