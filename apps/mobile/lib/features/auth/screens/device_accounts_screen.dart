@@ -1,3 +1,4 @@
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -399,7 +400,7 @@ class _DeviceAccountsScreenState extends ConsumerState<DeviceAccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final currentId = ref.watch(authProvider).user?.id;
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(
           title: Text(widget.loginMode
               ? 'Log into a saved account'
@@ -504,6 +505,6 @@ class _DeviceAccountsScreenState extends ConsumerState<DeviceAccountsScreen> {
           );
         },
       ),
-    );
+    ));
   }
 }

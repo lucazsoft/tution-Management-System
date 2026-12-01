@@ -133,14 +133,15 @@ class _AndroidExitState {
 /// Wraps a page that has no navigation bar of its own so Android Back still
 /// follows the app rule: inner pages go to the role's home, home exits.
 class PortalBackScope extends StatelessWidget {
-  const PortalBackScope({super.key, required this.child});
+  const PortalBackScope({super.key, required this.child, this.onBack});
 
   final Widget child;
+  final bool Function()? onBack;
 
   @override
   Widget build(BuildContext context) {
     final router = GoRouter.maybeOf(context);
     if (router == null) return child;
-    return AndroidBackCoordinator(router: router, child: child);
+    return AndroidBackCoordinator(router: router, onBack: onBack, child: child);
   }
 }

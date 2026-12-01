@@ -1,3 +1,4 @@
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,7 +140,7 @@ class _MpinSettingsScreenState extends ConsumerState<MpinSettingsScreen> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PortalBackScope(child: Scaffold(
         appBar: AppBar(title: const Text('Account MPIN')),
         body: FutureBuilder<bool>(
           future: _isConfigured,
@@ -203,5 +204,5 @@ class _MpinSettingsScreenState extends ConsumerState<MpinSettingsScreen> {
             ]);
           },
         ),
-      );
+      ));
 }

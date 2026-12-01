@@ -1,3 +1,4 @@
+import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tms_mobile/features/tenant_admin/models/tenant_admin_dashboard.dart';
@@ -26,7 +27,7 @@ class TenantAdminHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
+    return PortalBackScope(child: Scaffold(
       appBar: AppBar(
         title: const Text('Tenant operations'),
         actions: [
@@ -122,7 +123,7 @@ class TenantAdminHomeScreen extends ConsumerWidget {
               label: 'More'),
         ],
       ),
-    );
+    ));
   }
 
   void _showUnavailable(BuildContext context, String destination) {
