@@ -75,6 +75,12 @@ interface CreateUserResult {
 
 const STAFF_ROLE_NAMES: CanonicalRoleName[] = ['Teacher', 'Accountant', 'Receptionist', 'Janitor'];
 
+// New accounts need a mobile number (login SMS and password recovery go there).
+// Existing records without one stay valid; only creation is gated.
+function hasMobileNumber(phone: string): boolean {
+  return phone.replace(/\D/g, '').length >= 7;
+}
+
 // Shared creation core: creates the User, assigns the role scoped to a branch
 // (or tenant-wide for Branch Admin managers), and creates the matching domain
 // record (StaffRecord / Student / Parent).
@@ -1427,6 +1433,9 @@ router.post('/branch-admin', authMiddleware, async (req: TenantRequest, res: Res
   if (!fields) {
     return res.status(400).json({ error: 'firstName, lastName, and email are required.' });
   }
+  if (!hasMobileNumber(fields.phone)) {
+    return res.status(400).json({ error: 'A valid mobile number is required.' });
+  }
 
   const branchId = typeof requestShape.data.branchId === 'string' ? requestShape.data.branchId.trim() : '';
   if (!branchId) {
@@ -1486,6 +1495,9 @@ router.post('/', authMiddleware, async (req: TenantRequest, res: Response) => {
   });
   if (!fields) {
     return res.status(400).json({ error: 'firstName, lastName, and email are required.' });
+  }
+  if (!hasMobileNumber(fields.phone)) {
+    return res.status(400).json({ error: 'A valid mobile number is required.' });
   }
 
   const roleName = typeof requestShape.data.role === 'string' ? requestShape.data.role.trim() : '';
