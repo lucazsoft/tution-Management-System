@@ -490,6 +490,71 @@ class TeacherLeaveEntry {
   }
 }
 
+/// One salary slip from the workspace `payrolls` array. Amounts arrive as
+/// strings (database decimals), so they are parsed from either text or number.
+class TeacherPayrollSlip {
+  const TeacherPayrollSlip({
+    required this.id,
+    required this.month,
+    required this.year,
+    required this.baseSalary,
+    required this.attendanceDeductions,
+    required this.bonuses,
+    required this.netPayable,
+    required this.status,
+    this.payslipNumber,
+    this.paymentDate,
+    this.remarks,
+  });
+
+  final String id;
+  final int month;
+  final int year;
+  final double baseSalary;
+  final double attendanceDeductions;
+  final double bonuses;
+  final double netPayable;
+  final String status;
+  final String? payslipNumber;
+  final DateTime? paymentDate;
+  final String? remarks;
+
+  String get statusLabel => switch (status) {
+        'MANUALLY_PAID' => 'Paid',
+        'APPROVED_FOR_MANUAL_PAYMENT' => 'Approved, payment pending',
+        'PENDING' => 'Pending approval',
+        _ => status.isEmpty ? 'Unknown' : status,
+      };
+
+  static double _amount(Object? v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v) ?? 0;
+    return 0;
+  }
+
+  static int _int(Object? v) {
+    if (v is num) return v.toInt();
+    if (v is String) return int.tryParse(v) ?? 0;
+    return 0;
+  }
+
+  factory TeacherPayrollSlip.fromJson(Map<String, dynamic> json) {
+    return TeacherPayrollSlip(
+      id: _str(json['id']),
+      month: _int(json['month']),
+      year: _int(json['year']),
+      baseSalary: _amount(json['baseSalary']),
+      attendanceDeductions: _amount(json['attendanceDeductions']),
+      bonuses: _amount(json['bonuses']),
+      netPayable: _amount(json['netPayable']),
+      status: _str(json['status']),
+      payslipNumber: json['payslipNumber'] as String?,
+      paymentDate: _date(json['paymentDate']),
+      remarks: json['adjustmentRemarks'] as String?,
+    );
+  }
+}
+
 class TeacherStamp {
   const TeacherStamp(
       {required this.stampType, this.timestamp, this.branchName});
@@ -518,6 +583,7 @@ class TeacherWorkspace {
     required this.classes,
     required this.leaves,
     required this.stamps,
+    this.payrolls = const [],
     this.resultDefinitions = const [],
     this.checkedIn = false,
     this.lastStampType,
@@ -539,6 +605,7 @@ class TeacherWorkspace {
   final List<TeacherLeaveEntry> leaves;
   final List<TeacherStamp> stamps;
   final List<TeacherResultDefinition> resultDefinitions;
+  final List<TeacherPayrollSlip> payrolls;
   int get pendingUpdateCount {
     if (pendingUpdates.isNotEmpty) return pendingUpdates.length;
     final unsubmittedToday =
@@ -588,6 +655,8 @@ class TeacherWorkspace {
       leaves:
           listOf<TeacherLeaveEntry>(json['leaves'], TeacherLeaveEntry.fromJson),
       stamps: listOf<TeacherStamp>(json['stamps'], TeacherStamp.fromJson),
+      payrolls:
+          listOf<TeacherPayrollSlip>(json['payrolls'], TeacherPayrollSlip.fromJson),
       resultDefinitions: listOf<TeacherResultDefinition>(
           json['resultDefinitions'], TeacherResultDefinition.fromJson),
       checkedIn: attendance['checkedIn'] == true,

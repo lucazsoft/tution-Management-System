@@ -65,6 +65,11 @@ abstract final class TeacherNavigation {
       icon: Icons.analytics_outlined,
       route: '/teacher/results'
     ),
+    (
+      label: 'Salary slips',
+      icon: Icons.receipt_long_outlined,
+      route: '/teacher/salary-slips'
+    ),
   ];
 
   static void openDashboardSection(BuildContext context, int index) {

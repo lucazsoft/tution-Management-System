@@ -22,6 +22,7 @@ import 'package:tms_mobile/features/teacher/screens/teacher_home_screen.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_daily_updates_screen.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_timetable_screen.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_leave_screen.dart';
+import 'package:tms_mobile/features/teacher/screens/teacher_salary_slips_screen.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_calendar_screen.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_learning_screens.dart';
 import 'package:tms_mobile/features/teacher/screens/teacher_messages_screen.dart';
@@ -363,6 +364,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/teacher/homework',
           builder: (_, __) => const TeacherHomeworkScreen()),
+      GoRoute(
+          path: '/teacher/salary-slips',
+          builder: (_, __) => const TeacherSalarySlipsScreen()),
       GoRoute(
           path: '/teacher/results',
           builder: (_, __) => const TeacherResultsScreen()),
