@@ -23,6 +23,10 @@ void showAndroidExitPrompt(BuildContext context) {
 }
 
 /// Android-only fallback for consistent system Back behavior.
+///
+/// Back returns to the previous page when the router has one. With no previous
+/// page it goes to the role's home. On home, a second press within 2 seconds
+/// exits the app.
 class AndroidBackCoordinator extends StatefulWidget {
   const AndroidBackCoordinator({
     super.key,
@@ -91,6 +95,13 @@ class _AndroidBackCoordinatorState extends State<AndroidBackCoordinator> {
 
     if (!_homeRoutes.contains(location)) {
       exitState.lastHomeBack = null;
+      // Real back stack: go to the page the user came from. Only when there is
+      // nothing to go back to (page opened as a root, e.g. from a tab bar) does
+      // Back fall through to the fixed destinations below.
+      if (router.canPop()) {
+        router.pop();
+        return;
+      }
       const parentDestinations = <String, String>{
         '/teacher/attendance': '/teacher/timetable',
       };

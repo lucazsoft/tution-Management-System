@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tms_mobile/core/network/api_exception.dart';
+import 'package:tms_mobile/features/teacher/data/paper_pdf.dart';
 import 'package:tms_mobile/features/teacher/data/teacher_portal_repository.dart';
 import 'package:tms_mobile/features/teacher/models/teacher_portal_dto.dart';
 import 'package:tms_mobile/features/teacher/viewmodels/teacher_portal_viewmodel.dart';
@@ -32,38 +34,79 @@ Future<String?> _pickAnswerSheet(BuildContext context) async {
         ListTile(
           leading: const Icon(Icons.photo_library_outlined),
           title: const Text('Choose from gallery'),
-          subtitle: const Text('JPG, PNG or WebP image'),
+          subtitle: const Text('Select one or more photos'),
           onTap: () => Navigator.pop(context, 'gallery'),
         ),
         ListTile(
           leading: const Icon(Icons.folder_open_outlined),
           title: const Text('Choose from file manager'),
-          subtitle: const Text('PDF, JPG, PNG or WebP'),
+          subtitle: const Text('Select one or more files (PDF, JPG, PNG, WebP)'),
           onTap: () => Navigator.pop(context, 'file'),
         ),
       ]),
     ),
   );
-  if (source == 'gallery') return _pickImageData();
-  if (source != 'file') return null;
-  final selection = await FilePicker.platform.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
-    withData: true,
-  );
-  final file = selection?.files.single;
-  final bytes = file?.bytes;
-  if (file == null || bytes == null) return null;
+  if (source == null) return null;
+
+  final pages = <({Uint8List bytes, String ext})>[];
+  if (source == 'gallery') {
+    final images = await ImagePicker()
+        .pickMultiImage(imageQuality: 75, maxWidth: 1800);
+    for (final image in images) {
+      pages.add((
+        bytes: await image.readAsBytes(),
+        ext: image.name.toLowerCase().split('.').last,
+      ));
+    }
+  } else {
+    final selection = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+      allowMultiple: true,
+      withData: true,
+    );
+    for (final file in selection?.files ?? const <PlatformFile>[]) {
+      final bytes = file.bytes;
+      if (bytes != null) {
+        pages.add((bytes: bytes, ext: (file.extension ?? '').toLowerCase()));
+      }
+    }
+  }
+  if (pages.isEmpty) return null;
+
+  String mimeFor(String ext) => switch (ext) {
+        'pdf' => 'application/pdf',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+
+  Uint8List bytes;
+  String mime;
+  if (pages.length == 1) {
+    bytes = pages.single.bytes;
+    mime = mimeFor(pages.single.ext);
+  } else {
+    // Several pages of one paper: merge the photos into a single PDF.
+    if (pages.any((page) => page.ext == 'pdf')) {
+      throw const FormatException(
+          'Choose several photos, or a single PDF, not a mix of PDFs and photos.');
+    }
+    if (pages.any((page) => page.ext == 'webp')) {
+      throw const FormatException(
+          'WebP photos cannot be combined. Choose JPG or PNG photos.');
+    }
+    try {
+      bytes = await imagesToPdf([for (final page in pages) page.bytes]);
+    } catch (_) {
+      throw const FormatException(
+          'One of the photos could not be read. Try JPG or PNG photos.');
+    }
+    mime = 'application/pdf';
+  }
   if (bytes.length > 8 * 1024 * 1024) {
     throw const FormatException('Answer sheets must be 8 MB or smaller.');
   }
-  final extension = file.extension?.toLowerCase();
-  final mime = switch (extension) {
-    'pdf' => 'application/pdf',
-    'png' => 'image/png',
-    'webp' => 'image/webp',
-    _ => 'image/jpeg',
-  };
   return 'data:$mime;base64,${base64Encode(bytes)}';
 }
 
