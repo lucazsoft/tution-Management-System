@@ -22,4 +22,16 @@ void main() {
     await store.clear();
     expect(await store.read(), isNull);
   });
+
+  test('stay-signed-in defaults to true and follows the saved choice',
+      () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = RememberedCredentialsStore();
+
+    expect(await store.staySignedIn(), isTrue);
+    await store.setStaySignedIn(false);
+    expect(await store.staySignedIn(), isFalse);
+    await store.setStaySignedIn(true);
+    expect(await store.staySignedIn(), isTrue);
+  });
 }

@@ -7,6 +7,7 @@ import 'package:tms_mobile/core/network/api_client.dart';
 import 'package:tms_mobile/core/notifications/push_notification_service.dart';
 import 'package:tms_mobile/core/sync/sync.dart';
 import 'package:tms_mobile/features/auth/data/auth_service.dart';
+import 'package:tms_mobile/features/auth/data/remembered_credentials.dart';
 import 'package:tms_mobile/features/auth/data/device_account_vault.dart';
 
 /// Global auth state — drives router guards and role-based navigation.
@@ -79,6 +80,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final version = _operationVersion;
     AuthUser? cachedUser;
     try {
+      // Signed in without "Remember me": the session ends when the app is
+      // closed, so a fresh start goes to the login screen.
+      if (!await RememberedCredentialsStore().staySignedIn()) {
+        await ApiClient.clearAuth();
+        if (version == _operationVersion) {
+          state = const AuthState(isLoading: false);
+        }
+        return;
+      }
       final cachedJson = await ApiClient.getUser();
       if (cachedJson != null) {
         final decoded = jsonDecode(cachedJson);
