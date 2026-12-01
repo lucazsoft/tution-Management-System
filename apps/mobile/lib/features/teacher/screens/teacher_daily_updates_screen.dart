@@ -930,7 +930,9 @@ class _TeacherDailyUpdatesScreenState
         syllabusId: item.topic.syllabusId,
         topicId: item.topic.id,
         status: item.status,
-        notes: item.notes?.trim(),
+        // Read the latest typed note: `readyItems` was captured at the last
+        // rebuild and can be stale if Publish is tapped right after typing.
+        notes: (_notesPerTopic[item.topic.id] ?? item.notes)?.trim(),
       );
 
       if (success) {

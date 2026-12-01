@@ -328,7 +328,8 @@ void main() {
       // Modal bottom sheet shows past topic log
       expect(find.text('Past classroom lesson updates & progress logs'),
           findsOneWidget);
-      expect(find.text('Linear Equations'), findsOneWidget);
+      // The topic title also appears in the class list behind the sheet.
+      expect(find.text('Linear Equations'), findsWidgets);
       expect(find.text('Finished all exercises'), findsOneWidget);
     });
   });
