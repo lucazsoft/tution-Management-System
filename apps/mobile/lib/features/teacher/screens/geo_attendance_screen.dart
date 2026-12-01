@@ -6,7 +6,6 @@
 /// and is authoritative - client coordinates are never trusted for records.
 library;
 
-import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,7 +137,7 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> {
     final vm = ref.read(_vmProvider.notifier);
     final radiusNote = vm.insideRadiusOrUnknown;
 
-    return PortalBackScope(child: Scaffold(
+    return Scaffold(
       appBar: AppBar(
         title: Text(
           'Geo Attendance',
@@ -266,7 +265,7 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> {
           ],
         ),
       ),
-    ));
+    );
   }
 
   GeoFenceStatus _fenceStatus(GeoAttendanceState state, bool? radiusNote) {

@@ -1,7 +1,6 @@
 /// Mobile class workspace for an assigned teacher class.
 library;
 
-import 'package:tms_mobile/core/navigation/android_back_coordinator.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +15,7 @@ class TeacherClassDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final branchName = klass.branch?.name;
-    return PortalBackScope(child: Scaffold(
+    return Scaffold(
       appBar: AppBar(
         title: Text(
           klass.name,
@@ -168,7 +167,7 @@ class TeacherClassDetailScreen extends StatelessWidget {
           ],
         ),
       ),
-    ));
+    );
   }
 
   String _studentName(String studentId) {
