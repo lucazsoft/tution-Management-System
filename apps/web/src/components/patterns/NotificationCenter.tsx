@@ -125,7 +125,10 @@ export function NotificationCenter() {
     window.dispatchEvent(new Event(INBOX_READ_EVENT));
     await load();
     if (identity.current !== actionScope) return;
-    const path = notice.destination;
+    // '/branch/home' is the mobile app's route; on the web it has no page.
+    const path = notice.destination === '/branch/home' && /appointment/i.test(notice.title)
+      ? '/branch/appointments'
+      : notice.destination === '/branch/home' ? '/branch/dashboard' : notice.destination;
     if (path?.startsWith('/') && !path.startsWith('//') && new URL(path, window.location.origin).origin === window.location.origin) {
       setOpen(false); navigate(path);
     }
