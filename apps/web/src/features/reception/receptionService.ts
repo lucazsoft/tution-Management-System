@@ -40,3 +40,24 @@ export function checkInStudent(studentId: string) {
     method: 'POST',
   });
 }
+
+export interface PendingAppointment {
+  id: string;
+  scheduledTime: string;
+  remarks: string | null;
+  parentName: string;
+  parentPhone: string | null;
+  attendeeName: string;
+  studentName: string;
+}
+
+export function loadPendingAppointments() {
+  return request<{ appointments: PendingAppointment[] }>('/reception/appointments/pending');
+}
+
+export function decideAppointment(id: string, payload: { action: 'APPROVE' | 'REJECT'; scheduledTime?: string; remarks: string }) {
+  return request<{ message: string }>(`/appointments/respond/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

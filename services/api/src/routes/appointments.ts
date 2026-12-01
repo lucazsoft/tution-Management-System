@@ -184,6 +184,24 @@ router.post('/respond/:appointmentId', authMiddleware, async (req: TenantRequest
         notificationDelivered = false;
       }
     }
+    // A scheduled meeting also notifies the staff attendees (not the actor),
+    // so a front-desk approval does not leave the Branch Admin or teacher unaware.
+    if (result.notify && result.appointment.status === 'CONFIRMED') {
+      try {
+        const attendees = (Array.isArray(result.appointment.participantIds)
+          ? result.appointment.participantIds
+          : [result.appointment.teacherId]).filter((id): id is string => typeof id === 'string');
+        const recipients = [...new Set([result.appointment.teacherId, ...attendees])].filter((id) => id !== req.user!.id);
+        const when = result.appointment.scheduledTime.toLocaleString('en-NP', { timeZone: 'Asia/Kathmandu' });
+        const delivered = await notifyAppointmentUsers(
+          req.tenantId!, recipients, 'Meeting scheduled',
+          `A parent meeting is scheduled for ${when}.`, '/teacher/meetings', result.appointment.id,
+        );
+        notificationDelivered = notificationDelivered && delivered;
+      } catch {
+        notificationDelivered = false;
+      }
+    }
     return res.json({ message: 'Appointment decision recorded.', appointment: result.appointment, notificationDelivered });
   } catch (error) {
     if (error instanceof AppointmentDecisionError) return res.status(error.status).json({ error: error.message });
@@ -411,10 +429,13 @@ router.get('/branch', authMiddleware, async (req: TenantRequest, res: Response) 
   try {
     const appointments = await prisma.appointment.findMany({
       where: {
-        tenantId: req.tenantId!, teacherId: req.user!.id,
+        tenantId: req.tenantId!,
+        // Admins see every appointment in the branch (including ones a teacher
+        // approved alone); scope=mine keeps the old "addressed to me" view.
+        ...(req.query.scope === 'mine' ? { teacherId: req.user!.id } : {}),
         student: { enrollments: { some: { status: { in: ['ACTIVE', 'BLOCKED'] }, class: { branchId } } } },
       },
-      include: { requestedBy: { select: { firstName: true, lastName: true, phone: true } }, student: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      include: { teacher: { select: { firstName: true, lastName: true } }, requestedBy: { select: { firstName: true, lastName: true, phone: true } }, student: { include: { user: { select: { firstName: true, lastName: true } } } } },
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
     });
     return res.json({ appointments: appointments.map((appointment) => ({

@@ -7,6 +7,13 @@ export class AppointmentDecisionError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Branches where the actor holds the Receptionist role (front desk). */
+function receptionBranchIds(actor: UserPayload): string[] {
+  return actor.roles
+    .filter((role) => role.roleName === 'Receptionist' && role.branchId)
+    .map((role) => role.branchId as string);
+}
+
 export async function decideAppointment(actor: UserPayload, id: string, input: any) {
   const { action, alternativeSlot, scheduledTime, remarks } = input;
   if (!['APPROVE', 'REJECT', 'PROPOSE_ALTERNATIVE'].includes(action)) {
@@ -33,7 +40,8 @@ export async function decideAppointment(actor: UserPayload, id: string, input: a
       : [appointment.teacherId];
     const branches = appointment.student.enrollments.map(entry => entry.class.branchId);
     const staffAccess = isTenantAdmin(actor) || managedBranchIds(actor).some(branch => branches.includes(branch));
-    if (!participants.includes(actor.id) && !staffAccess) throw new AppointmentDecisionError(403, 'You are not an invited appointment participant.');
+    const receptionAccess = receptionBranchIds(actor).some(branch => branches.includes(branch));
+    if (!participants.includes(actor.id) && !staffAccess && !receptionAccess) throw new AppointmentDecisionError(403, 'You are not an invited appointment participant.');
     if (!['REQUESTED', 'APPROVED', 'ALTERNATIVE_PROPOSED'].includes(appointment.status)) {
       throw new AppointmentDecisionError(409, 'This appointment is already closed for decisions.');
     }
@@ -89,10 +97,21 @@ export async function decideAppointment(actor: UserPayload, id: string, input: a
       }
       const branchRecipient = appointment.teacher.userRoles.some(role => role.role.name === 'Branch Admin' && branches.includes(role.branchId || ''));
       if (branchRecipient) {
-        if (appointment.teacherId !== actor.id && !isTenantAdmin(actor)) throw new AppointmentDecisionError(403, 'Only the assigned Branch Admin may confirm this appointment.');
+        if (appointment.teacherId !== actor.id && !isTenantAdmin(actor) && !receptionAccess) throw new AppointmentDecisionError(403, 'Only the assigned Branch Admin or front desk may confirm this appointment.');
         const date = new Date(scheduledTime || alternativeSlot || appointment.scheduledTime);
         if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new AppointmentDecisionError(422, 'Choose a valid future appointment date and time.');
         updated = await tx.appointment.update({ where: { id }, data: { scheduledTime: date, status: 'CONFIRMED', responseRemarks, alternativeTime: null, proposedById: null, participantApprovals: { [appointment.teacherId]: 'APPROVED' } } });
+      } else if (!participants.includes(actor.id) && (staffAccess || receptionAccess)) {
+        // Front desk / admin override after consulting the teacher outside the
+        // system (chat or in person). Approves for every invited participant.
+        const approver = receptionAccess && !staffAccess ? 'front desk' : 'admin';
+        const date = new Date(scheduledTime || appointment.scheduledTime);
+        if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new AppointmentDecisionError(422, 'Choose a valid future appointment date and time.');
+        const note = [responseRemarks, `Approved by ${approver}.`].filter(Boolean).join(' ');
+        updated = await tx.appointment.update({ where: { id }, data: {
+          scheduledTime: date, status: 'CONFIRMED', responseRemarks: note, alternativeTime: null, proposedById: null,
+          participantApprovals: Object.fromEntries(participants.map(person => [person, 'APPROVED'])) as Prisma.InputJsonObject,
+        } });
       } else {
         if (!participants.includes(actor.id)) throw new AppointmentDecisionError(403, 'Only invited teachers may approve their participation.');
         const approvals = { ...((appointment.participantApprovals as Record<string, string> | null) ?? {}) };
