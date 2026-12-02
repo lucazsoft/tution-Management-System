@@ -962,13 +962,16 @@ void main() {
 
   testWidgets('home hero reports when the child is absent today',
       (tester) async {
-    final now = DateTime.now();
+    // The app decides "today" in Nepal time, so build the fixture the same way
+    // (a UTC instant) to stay correct whatever timezone the runner uses.
+    final instant = DateTime.now().toUtc();
+    final now = instant.add(const Duration(hours: 5, minutes: 45));
     final repository = _FakeParentPortalRepository(attendance: [
       {
         'id': 'attendance-today',
         'date':
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-        'occurredAt': now.toIso8601String(),
+        'occurredAt': instant.toIso8601String(),
         'subject': 'Daily attendance',
         'session': 'School day',
         'state': 'Absent',

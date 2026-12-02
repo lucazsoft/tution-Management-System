@@ -169,7 +169,9 @@ void main() {
         ..portalToReturn = StudentPortal.fromJson(_portalJson());
       await _pumpTimetable(tester, fake);
 
-      final today = DateTime.now();
+      // The screen uses the local calendar day at midnight, so do the same.
+      final clockNow = DateTime.now();
+      final today = DateTime(clockNow.year, clockNow.month, clockNow.day);
       const dayNames = [
         'Monday',
         'Tuesday',
