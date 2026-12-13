@@ -940,8 +940,31 @@ void main() {
       expect(find.text('14:00'), findsOneWidget);
       expect(find.text('Geometry workshop'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Next day'));
-      await tester.pumpAndSettle();
+      // The day navigator stops one week out, so on a Sunday run there is no
+      // "next day" left after the Sunday slot. Reopen at today and step to a
+      // day the fixture never schedules (it only has Sunday and Wednesday),
+      // which keeps the empty-state check true on every weekday.
+      final today = DateTime.now();
+      final startOfToday = DateTime(today.year, today.month, today.day);
+      var emptyOffset = 1;
+      while (emptyOffset <= 7) {
+        final candidate = startOfToday.add(Duration(days: emptyOffset));
+        if (candidate.weekday != DateTime.sunday &&
+            candidate.weekday != DateTime.wednesday) {
+          break;
+        }
+        emptyOffset++;
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpWithRepository(
+        tester,
+        const TeacherTimetableScreen(),
+        repository,
+      );
+      for (var step = 0; step < emptyOffset; step++) {
+        await tester.tap(find.byTooltip('Next day'));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Nothing scheduled for this day.'), findsOneWidget);
     });
 
