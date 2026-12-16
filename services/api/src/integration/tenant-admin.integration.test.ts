@@ -2,9 +2,18 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { nepalDateKey } from '../services/leave-routing';
 
 const TEST_SCHEMA = 'tenant_admin_integration';
 const TEST_PASSWORD = 'Integration-Only-Password-2026!';
+
+/**
+ * A Nepal calendar date `days` from today. Leave requests reject start dates
+ * before today (Nepal time), so fixed dates here go stale and fail the suite.
+ */
+function nepalDateFromToday(days: number): string {
+  return nepalDateKey(new Date(Date.now() + days * 86_400_000));
+}
 
 function integrationDatabaseUrl(): string {
   const configured =
@@ -1555,8 +1564,8 @@ async function main(): Promise<void> {
     // Leave workflow, including L1/L2 and cross-tenant branch rejection.
     response = await request('POST', '/api/leaves/request', teacherCookie, {
       leaveType: 'LONG_SICK',
-      startDate: '2026-08-01',
-      endDate: '2026-08-05',
+      startDate: nepalDateFromToday(30),
+      endDate: nepalDateFromToday(34),
       reason: 'Medical recovery',
       branchId: branchA.id,
     });
@@ -1576,8 +1585,8 @@ async function main(): Promise<void> {
     assert.equal(response.status, 200);
     response = await request('POST', '/api/leaves/request', adminACookie, {
       leaveType: 'SICK',
-      startDate: '2026-08-01',
-      endDate: '2026-08-01',
+      startDate: nepalDateFromToday(30),
+      endDate: nepalDateFromToday(30),
       reason: 'Foreign branch attempt',
       branchId: branchB.id,
     });
