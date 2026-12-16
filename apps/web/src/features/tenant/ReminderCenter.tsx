@@ -55,6 +55,12 @@ const TASKS: Record<ReminderTaskName, TaskInfo> = {
     description: 'Escalates maintenance tasks that are past their allowed time so they get attention.',
     audience: 'Maintenance tasks',
   },
+  'contract-expiry-alerts': {
+    title: 'Staff document expiry',
+    icon: 'contract',
+    description: 'Alerts Tenant Admins about staff contracts and documents expiring in the next 30 days. Each document is alerted once.',
+    audience: 'Tenant Admins · app',
+  },
 };
 
 const ORDER: ReminderTaskName[] = [
@@ -64,6 +70,7 @@ const ORDER: ReminderTaskName[] = [
   'salary-reminder',
   'financial-anomaly-alerts',
   'task-escalation',
+  'contract-expiry-alerts',
 ];
 
 function timeAgo(iso: string): string {
@@ -85,6 +92,7 @@ export function ReminderCenter() {
   const [running, setRunning] = useState<ReminderTaskName | null>(null);
   const [confirming, setConfirming] = useState<{ task: ReminderTaskName; force: boolean; note?: string } | null>(null);
   const [results, setResults] = useState<Partial<Record<ReminderTaskName, string>>>({});
+  const [pausing, setPausing] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -114,6 +122,19 @@ export function ReminderCenter() {
     }
   };
 
+  const setPaused = async (paused: boolean) => {
+    setPausing(true);
+    try {
+      const { scheduledPause } = await api.automation.setPaused(paused);
+      setStatus((current) => (current ? { ...current, scheduledPause } : current));
+      showToast(paused ? 'Automatic runs paused.' : 'Automatic runs resumed.', 'success');
+    } catch (cause) {
+      showToast(errorMessage(cause), 'error');
+    } finally {
+      setPausing(false);
+    }
+  };
+
   const start = (task: ReminderTaskName) => {
     if (TASKS[task].confirm) setConfirming({ task, force: false });
     else void run(task);
@@ -126,12 +147,29 @@ export function ReminderCenter() {
 
   const lastRuns = new Map(status.tasks.map((task) => [task.taskName, task.lastRun]));
   const preview = status.feeReminderPreview;
+  const pause = status.scheduledPause;
 
   return (
     <div className="reminder-center">
       <p className="reminder-center__intro">
         Send reminders and run alert checks for the whole institution. Each run is recorded with who started it.
       </p>
+      <Card hoverable={false}>
+        <div className={`reminder-schedule${pause ? ' is-paused' : ''}`} role="status">
+          <span className="material-symbols-outlined reminder-card__icon" aria-hidden="true">{pause ? 'pause_circle' : 'schedule'}</span>
+          <div className="reminder-schedule__text">
+            <strong>{pause ? 'Automatic runs are paused' : 'Automatic runs are on'}</strong>
+            <span>
+              {pause
+                ? <>Paused by {pause.by} {timeAgo(pause.at)}. Nothing runs by itself until you resume; you can still run any task below.</>
+                : 'Tasks on the server schedule run by themselves. Pause them over holidays so no reminders go out.'}
+            </span>
+          </div>
+          <Button variant={pause ? 'primary' : 'outline'} disabled={pausing} aria-busy={pausing} onClick={() => void setPaused(!pause)}>
+            {pausing ? 'Saving…' : pause ? 'Resume automatic runs' : 'Pause automatic runs'}
+          </Button>
+        </div>
+      </Card>
       <div className="reminder-center__grid">
         {ORDER.map((task) => {
           const info = TASKS[task];
@@ -170,7 +208,7 @@ export function ReminderCenter() {
                 ) : null}
 
                 <p className="reminder-card__last">
-                  {last ? <>Last run {timeAgo(last.at)} by {last.by}</> : 'Never run'}
+                  {!last ? 'Never run' : last.scheduled ? <>Last ran automatically {timeAgo(last.at)}</> : <>Last run {timeAgo(last.at)} by {last.by}</>}
                 </p>
                 {results[task] ? <p className="reminder-card__result" role="status">{results[task]}</p>
                   : last ? <p className="reminder-card__summary">{last.summary}</p> : null}

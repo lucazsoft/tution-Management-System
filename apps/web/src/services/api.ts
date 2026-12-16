@@ -52,10 +52,15 @@ export type ReminderTaskName =
   | 'leave-escalation'
   | 'salary-reminder'
   | 'financial-anomaly-alerts'
-  | 'task-escalation';
+  | 'task-escalation'
+  | 'contract-expiry-alerts';
+
+/** Set while the Tenant Admin has paused scheduled runs; tasks can still be run by hand. */
+export interface ScheduledPause { at: string; by: string }
 
 export interface AutomationStatus {
-  tasks: Array<{ taskName: ReminderTaskName; lastRun: { at: string; by: string; summary: string } | null }>;
+  tasks: Array<{ taskName: ReminderTaskName; lastRun: { at: string; by: string; summary: string; scheduled?: boolean } | null }>;
+  scheduledPause: ScheduledPause | null;
   feeReminderPreview: { students: number; parentNumbers: number; withoutPhone: number; withoutGuardian: number; totalOverdue: number };
   feeReminderCooldownHours: number;
 }
@@ -466,6 +471,11 @@ export const api = {
       request<{ message: string; executionLogs: string[] }>('/cron/trigger', {
         method: 'POST',
         body: JSON.stringify({ taskName, ...(force ? { force: true } : {}) }),
+      }),
+    setPaused: async (paused: boolean) =>
+      request<{ scheduledPause: ScheduledPause | null }>('/cron/automation/pause', {
+        method: 'PUT',
+        body: JSON.stringify({ paused }),
       }),
   },
 

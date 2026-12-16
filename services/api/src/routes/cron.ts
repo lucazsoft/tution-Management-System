@@ -4,19 +4,16 @@ import { Prisma } from '@prisma/client';
 import prisma from '../utils/db';
 import { TenantRequest } from '../middleware/tenant';
 import { authMiddleware } from '../middleware/auth';
-import { getSmsSender } from '../utils/sms';
-import { previewFeeReminders, sendFeeReminders } from '../services/fee-reminders';
-import { PushNotificationService } from '../services/push-notification';
-import { recordNotification } from '../services/notification-records';
+import { previewFeeReminders } from '../services/fee-reminders';
 import { isTenantAdmin } from '../utils/access-control';
-import { reconcilePendingConnectIps } from '../utils/connectips';
-import { generateDailyTeacherSessions } from '../services/timetable-service';
-import { markOverdueInvoices } from '../services/billing-access';
-import { recoverAdmissionDeliveries } from '../services/admission-delivery';
-import { runAutoCheckout } from '../services/auto-checkout';
-import { runBranchExpenseAnomalyAlerts } from '../services/financial-anomaly-alerts';
-import { executeDueSocialPosts, MissingCredentialsAdapter } from '../services/social-publishing';
-import { prismaSocialPublishingRepository } from '../services/social-publishing-store';
+import {
+  FEE_REMINDER_COOLDOWN_HOURS,
+  isAutomationTask,
+  lastAutomationRun,
+  recentFeeReminderRun,
+  recordAutomationRun,
+  runAutomationTask,
+} from '../services/automation-tasks';
 import {
   compensationStructure,
   money,
@@ -29,15 +26,10 @@ import {
   type AutomationStaffInput,
 } from '../services/payroll-automation';
 import { handlePayrollCron } from './cron-payroll';
-import { notifyEscalatedLeaves } from './leaves';
 
 const router = Router();
 
-/**
- * Reminder and alert tasks offered on the Control Center "Reminders" tab.
- * Only tasks that really deliver something are listed (petty-cash-reset and
- * contract-expiry-alerts only log a line today, so they are not offered).
- */
+/** Reminder and alert tasks offered on the Control Center "Reminders" tab. */
 export const REMINDER_TASKS = [
   'fee-reminder-sms',
   'monthly-due-verification',
@@ -45,40 +37,48 @@ export const REMINDER_TASKS = [
   'salary-reminder',
   'financial-anomaly-alerts',
   'task-escalation',
+  'contract-expiry-alerts',
 ] as const;
 
-/** A second fee-reminder SMS blast inside this window needs explicit confirmation. */
-export const FEE_REMINDER_COOLDOWN_HOURS = 20;
+export { FEE_REMINDER_COOLDOWN_HOURS };
 
-async function lastRun(tenantId: string, taskName: string) {
-  return prisma.automationRun.findFirst({
-    where: { tenantId, taskName },
-    orderBy: { createdAt: 'desc' },
-  });
+/** Shown as "by" for runs the scheduler started (startedById is null). */
+export const SCHEDULED_RUN_LABEL = 'Scheduled run';
+
+function fullName(user: { firstName: string; lastName: string }) {
+  return `${user.firstName} ${user.lastName}`.trim();
 }
 
-// Status for the Control Center Reminders tab: last run of each task and what
-// a fee-reminder send would do right now.
+// Status for the Control Center Reminders tab: last run of each task, whether
+// scheduled runs are paused, and what a fee-reminder send would do right now.
 router.get('/automation', authMiddleware, async (req: TenantRequest, res: Response) => {
   if (!isTenantAdmin(req.user!)) {
     return res.status(403).json({ error: 'Only the Tenant Admin may view institution automation.' });
   }
   try {
-    const runs = await Promise.all(REMINDER_TASKS.map((taskName) => lastRun(req.tenantId!, taskName)));
-    const starterIds = [...new Set(runs.flatMap((run) => (run ? [run.startedById] : [])))];
-    const starters = starterIds.length
-      ? await prisma.user.findMany({ where: { id: { in: starterIds } }, select: { id: true, firstName: true, lastName: true } })
+    const [runs, tenant] = await Promise.all([
+      Promise.all(REMINDER_TASKS.map((taskName) => lastAutomationRun(req.tenantId!, taskName))),
+      prisma.tenant.findUnique({ where: { id: req.tenantId! }, select: { automationPausedAt: true, automationPausedById: true } }),
+    ]);
+    const userIds = [...new Set([
+      ...runs.flatMap((run) => (run?.startedById ? [run.startedById] : [])),
+      ...(tenant?.automationPausedById ? [tenant.automationPausedById] : []),
+    ])];
+    const users = userIds.length
+      ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, firstName: true, lastName: true } })
       : [];
-    const names = new Map(starters.map((user) => [user.id, `${user.firstName} ${user.lastName}`.trim()]));
+    const names = new Map(users.map((user) => [user.id, fullName(user)]));
     const feeReminderPreview = await previewFeeReminders(prisma, req.tenantId!);
     return res.json({
       tasks: REMINDER_TASKS.map((taskName, index) => {
         const run = runs[index];
-        return {
-          taskName,
-          lastRun: run ? { at: run.createdAt, by: names.get(run.startedById) ?? 'Unknown user', summary: run.summary } : null,
-        };
+        if (!run) return { taskName, lastRun: null };
+        const by = run.startedById ? names.get(run.startedById) ?? 'Unknown user' : SCHEDULED_RUN_LABEL;
+        return { taskName, lastRun: { at: run.createdAt, by, summary: run.summary, scheduled: !run.startedById } };
       }),
+      scheduledPause: tenant?.automationPausedAt
+        ? { at: tenant.automationPausedAt, by: (tenant.automationPausedById && names.get(tenant.automationPausedById)) || 'Unknown user' }
+        : null,
       feeReminderPreview,
       feeReminderCooldownHours: FEE_REMINDER_COOLDOWN_HOURS,
     });
@@ -87,7 +87,33 @@ router.get('/automation', authMiddleware, async (req: TenantRequest, res: Respon
   }
 });
 
-// Endpoint to trigger cron automation tasks
+// Pause or resume scheduled runs for the institution, e.g. over a holiday.
+// Running a task by hand from the Control Center still works while paused.
+router.put('/automation/pause', authMiddleware, async (req: TenantRequest, res: Response) => {
+  if (!isTenantAdmin(req.user!)) {
+    return res.status(403).json({ error: 'Only the Tenant Admin may pause institution automation.' });
+  }
+  const paused = req.body?.paused;
+  if (typeof paused !== 'boolean') {
+    return res.status(400).json({ error: 'paused must be true or false.' });
+  }
+  try {
+    const tenant = await prisma.tenant.update({
+      where: { id: req.tenantId! },
+      data: paused
+        ? { automationPausedAt: new Date(), automationPausedById: req.user!.id }
+        : { automationPausedAt: null, automationPausedById: null },
+      select: { automationPausedAt: true },
+    });
+    return res.json({
+      scheduledPause: tenant.automationPausedAt ? { at: tenant.automationPausedAt, by: fullName(req.user!) } : null,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update scheduled automation.' });
+  }
+});
+
+// Run one automation task now for the caller's institution.
 router.post(
   '/trigger',
   authMiddleware,
@@ -100,130 +126,24 @@ router.post(
     if (!taskName) {
       return res.status(400).json({ error: 'Missing required parameter: taskName.' });
     }
+    if (!isAutomationTask(taskName)) {
+      return res.status(400).json({ error: `Unknown taskName: ${taskName}.` });
+    }
 
     try {
       if (taskName === 'fee-reminder-sms' && req.body.force !== true) {
-        const previous = await lastRun(req.tenantId!, taskName);
-        const cutoff = Date.now() - FEE_REMINDER_COOLDOWN_HOURS * 3_600_000;
-        if (previous && previous.createdAt.getTime() > cutoff) {
+        const sentAt = await recentFeeReminderRun(req.tenantId!);
+        if (sentAt) {
           return res.status(409).json({
-            error: `Fee reminders were already sent at ${previous.createdAt.toISOString()}. Confirm to send them again.`,
+            error: `Fee reminders were already sent at ${sentAt.toISOString()}. Confirm to send them again.`,
             code: 'RECENTLY_SENT',
-            lastRunAt: previous.createdAt,
+            lastRunAt: sentAt,
           });
         }
       }
 
-      const logs = [];
-      let financialAnomalyAlerts: Awaited<ReturnType<typeof runBranchExpenseAnomalyAlerts>> | undefined;
-
-      if (taskName === 'monthly-due-verification') {
-        await prisma.$transaction(tx => markOverdueInvoices(tx, req.tenantId!));
-
-        logs.push('Marked past-due unpaid invoices OVERDUE and blocked active enrollments in their issuing branches.');
-      } else if (taskName === 'fee-reminder-sms') {
-        const reminders = await sendFeeReminders(prisma, getSmsSender(), req.tenantId!);
-        logs.push(
-          `Fee reminders for ${reminders.students} student(s) with overdue fees: ${reminders.sent} SMS sent, `
-          + `${reminders.failed} failed, ${reminders.withoutPhone} parent(s) without a mobile number, `
-          + `${reminders.withoutGuardian} student(s) with no linked parent.`,
-        );
-      } else if (taskName === 'salary-reminder') {
-        const tenantAdmins = await prisma.user.findMany({
-          where: {
-            tenantId: req.tenantId!,
-            status: 'ACTIVE',
-            userRoles: { some: { role: { name: 'Tenant Admin' } } },
-          },
-          select: { id: true },
-        });
-        const inboxResults = await Promise.all(tenantAdmins.map((admin) => recordNotification(prisma, {
-          tenantId: req.tenantId!, userId: admin.id, category: 'PAYROLL',
-          title: 'Payroll calculation reminder',
-          body: 'Open payroll to review the monthly calculation.',
-          destination: '/tenant/payroll',
-        })));
-        const stored = inboxResults.filter(Boolean).length;
-        logs.push(`Payroll inbox: ${stored} record(s) stored, ${inboxResults.length - stored} persistence failure(s).`);
-        const deliveries = await Promise.all(tenantAdmins.map((admin) => PushNotificationService.sendPush(
-          req.tenantId!,
-          admin.id,
-          'Payroll Calculation Reminder',
-          'It is the 25th of the month. Please run and calculate payrolls for all staff.',
-          { deepLink: '/tenant/home', webDeepLink: '/tenant/payroll' },
-        )));
-        const accepted = deliveries.reduce((sum, result) => sum + (result.sent ?? 0), 0);
-        const failed = deliveries.reduce((sum, result) => sum + (result.failed ?? 0), 0);
-        const skipped = deliveries.filter((result) => result.skipped).length;
-        logs.push(`Payroll reminder: ${accepted} device message(s) accepted by provider, ${failed} failed, ${skipped} recipient(s) skipped. Device delivery is not confirmed.`);
-      } else if (taskName === 'petty-cash-reset') {
-        logs.push('Petty cash caps reset for all branches.');
-      } else if (taskName === 'contract-expiry-alerts') {
-        logs.push('Alerts generated for contracts expiring within 30 days.');
-      } else if (taskName === 'task-escalation') {
-        try {
-          const now = new Date();
-          const candidates = await prisma.maintenanceTask.findMany({
-            where: {
-              branch: { tenantId: req.tenantId! },
-              status: { not: 'COMPLETED' },
-              escalatedAt: null,
-            },
-            select: { id: true, createdAt: true, escalationDaysSnapshot: true },
-          });
-          const overdueIds = candidates
-            .filter((task) => task.createdAt.getTime() + task.escalationDaysSnapshot * 86_400_000 < now.getTime())
-            .map((task) => task.id);
-          if (overdueIds.length) await prisma.maintenanceTask.updateMany({
-            where: { id: { in: overdueIds }, escalatedAt: null },
-            data: { status: 'ESCALATED', escalatedAt: now },
-          });
-          logs.push(`Escalated ${overdueIds.length} overdue maintenance task(s) using each task's configured window.`);
-        } catch (dbErr) {
-          throw dbErr;
-        }
-      } else if (taskName === 'leave-escalation') {
-        const alerted = await notifyEscalatedLeaves(req.tenantId!);
-        logs.push(`Alerted Tenant Admins about ${alerted} leave request(s) unanswered by their branch for 48 hours.`);
-      } else if (taskName === 'connectips-revalidate') {
-        const result = await reconcilePendingConnectIps({ tenantId: req.tenantId! });
-        logs.push(`Revalidated ${result.checked} pending connectIPS payment(s); confirmed ${result.confirmed}.`);
-      } else if (taskName === 'admission-delivery-recovery') {
-        const result = await recoverAdmissionDeliveries(req.tenantId!);
-        logs.push(`Checked ${result.checked} admission(s); completed ${result.delivered}; failed ${result.failed}.`);
-      } else if (taskName === 'daily-teacher-sessions') {
-        const result = await generateDailyTeacherSessions({ tenantId: req.tenantId! });
-        logs.push(`Generated ${result.created} teacher session(s) for ${result.day}; ${result.eligible} scheduled class(es) were eligible.`);
-      } else if (taskName === 'auto-checkout-teachers') {
-        const result = await runAutoCheckout({ tenantId: req.tenantId! });
-        logs.push(`Auto-checkout for ${result.day}: examined ${result.examined} teacher(s); closed ${result.closed} open day(s).`);
-      } else if (taskName === 'financial-anomaly-alerts') {
-        financialAnomalyAlerts = await runBranchExpenseAnomalyAlerts({ tenantId: req.tenantId! });
-        const anomalyLabel = financialAnomalyAlerts.anomalies.length === 1 ? 'anomaly' : 'anomalies';
-        const notificationLabel = financialAnomalyAlerts.attemptedDeliveries === 1 ? 'notification' : 'notifications';
-        logs.push(
-          `Detected ${financialAnomalyAlerts.anomalies.length} branch expense ${anomalyLabel}; ` +
-          `delivered ${financialAnomalyAlerts.delivered} of ${financialAnomalyAlerts.attemptedDeliveries} alert ${notificationLabel}.`,
-        );
-      } else if (taskName === 'social-publishing') {
-        const result = await executeDueSocialPosts({
-          tenantId: req.tenantId!,
-          repository: prismaSocialPublishingRepository,
-          adapters: {
-            META: new MissingCredentialsAdapter('META'),
-            TIKTOK: new MissingCredentialsAdapter('TIKTOK'),
-            LINKEDIN: new MissingCredentialsAdapter('LINKEDIN'),
-          },
-        });
-        logs.push(`Social publishing claimed ${result.claimed}; published ${result.published}; blocked ${result.blocked}; failed ${result.failed}.`);
-      } else {
-        return res.status(400).json({ error: `Unknown taskName: ${taskName}.` });
-      }
-
-      // History for the Control Center; never fails the task that already ran.
-      await prisma.automationRun.create({
-        data: { tenantId: req.tenantId!, taskName, startedById: req.user!.id, summary: logs.join(' ').slice(0, 2000) },
-      }).catch(() => undefined);
+      const { logs, financialAnomalyAlerts } = await runAutomationTask(req.tenantId!, taskName);
+      await recordAutomationRun(req.tenantId!, taskName, req.user!.id, logs);
 
       return res.status(200).json({
         message: `Cron automation '${taskName}' executed successfully.`,

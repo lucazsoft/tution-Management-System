@@ -59,3 +59,42 @@ the repository's available plan/features when possible.
 Local development still receives host ports through `compose.override.yml`.
 Coolify explicitly deploys `compose.yml`, which exposes only internal container
 ports and avoids collisions between staging and production.
+
+## Scheduled automation (Coolify Scheduled Tasks)
+
+Reminders and alert checks run from the API container with
+`scripts/run-scheduled-tasks`, the same code as the Control Center
+**Reminders** buttons. Each run covers every active institution:
+
+- An institution whose Tenant Admin pressed **Pause automatic runs** is skipped.
+- Fee reminders keep their 20-hour cooldown, so a wrong schedule cannot text
+  parents twice in a day.
+- The run is recorded on the Reminders tab as "ran automatically".
+- The command prints one JSON line per task. It exits `1` if any institution
+  failed, so Coolify shows the run as failed, and `2` for an unknown task name.
+
+In Coolify, open the production application, then **Scheduled Tasks → Add**.
+Set the container to `api` and the working directory to the image default
+(`/app/services/api`). The containers run on UTC, and these frequencies are
+written in UTC. Check the server timezone in Coolify before copying them.
+
+| Name | Command | Frequency (UTC) | Nepal time |
+| --- | --- | --- | --- |
+| Leave escalation | `node dist/scripts/run-scheduled-tasks.js leave-escalation` | `5 * * * *` | hourly |
+| Daily checks | `node dist/scripts/run-scheduled-tasks.js monthly-due-verification contract-expiry-alerts auto-checkout-teachers` | `15 0 * * *` | 06:00 daily |
+| Fee reminder SMS | `node dist/scripts/run-scheduled-tasks.js fee-reminder-sms` | `15 4 * * 0` | Sunday 10:00 |
+
+The daily overdue check runs before the weekly SMS, so reminders use current
+overdue status. `auto-checkout-teachers` closes the previous Nepal day for
+teachers who never checked out. Without it, those days stay open.
+
+Optional, if the institution wants them: `salary-reminder` monthly
+(`15 4 25 * *`, the 25th at 10:00 NPT), and `task-escalation` or
+`financial-anomaly-alerts` daily. `daily-teacher-sessions` doesn't need a
+schedule, because sessions are generated when a teacher opens the app.
+`connectips-revalidate` stays off until connectIPS UAT is enabled (see
+`scripts/reconcile-connectips`).
+
+Set this up on staging first. Run each command once by hand in the container
+terminal and confirm it on the Reminders tab before adding the schedule.
+Fee reminders need `SMS_PROVIDER=AAKASH` to reach anyone.

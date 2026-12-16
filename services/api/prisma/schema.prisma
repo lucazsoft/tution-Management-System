@@ -247,6 +247,10 @@ model Tenant {
   maintenanceEscalationDays Int                      @default(3)
   leavePolicy               Json?
   performanceWeights        Json?
+  /// Set while the Tenant Admin has paused scheduled automation (e.g. holidays).
+  /// Scheduled runs skip this tenant; tasks can still be run by hand.
+  automationPausedAt        DateTime?
+  automationPausedById      String?
   createdAt                 DateTime                 @default(now())
   updatedAt                 DateTime                 @updatedAt
   branches                  Branch[]
@@ -966,7 +970,8 @@ model AutomationRun {
   id          String   @id @default(uuid())
   tenantId    String
   taskName    String
-  startedById String
+  /// Null for a scheduled run (scripts/run-scheduled-tasks), which has no user.
+  startedById String?
   summary     String
   createdAt   DateTime @default(now())
 

@@ -7,7 +7,7 @@ import { LeaveType, LeaveStatus, UserPayload } from '@tms/types';
 import { getSmsSender } from '../utils/sms';
 import { getPushSender } from '../utils/push';
 import { canAccessBranch, hasBranchPermission, isTenantAdmin } from '../utils/access-control';
-import { recordNotification } from '../services/notification-records';
+import { notify, notifyEscalatedLeaves, tenantAdminIds, TYPE_LABEL } from '../services/leave-notifications';
 import { alertGuardians, departureMessage, departureSummary } from '../services/emergency-departure';
 import {
   countWorkingDays,
@@ -18,12 +18,14 @@ import {
   routeLeave,
 } from '../services/leave-routing';
 
+// Re-exported for callers that still import it from the route.
+export { notifyEscalatedLeaves };
+
 const router = Router();
 
 const LEAVE_TYPES: LeaveType[] = ['CASUAL', 'SICK', 'LONG_SICK', 'EARLY_OUT'];
 const LEAVE_STATUSES: LeaveStatus[] = ['PENDING', 'APPROVED_LEVEL1', 'APPROVED_LEVEL2', 'REJECTED', 'CANCELLED'];
 const MAX_LEAVE_SPAN_DAYS = 180;
-const TYPE_LABEL: Record<string, string> = { CASUAL: 'casual', SICK: 'sick', LONG_SICK: 'long sick', EARLY_OUT: 'early-out' };
 
 /** Tenant-level (L2) leave authority. */
 function canDecideL2(actor: UserPayload): boolean {
@@ -101,22 +103,6 @@ function statusSentence(status: LeaveStatus, leaveType: string): string {
   if (status === 'REJECTED') return `Your ${label} leave request was rejected.`;
   if (status === 'CANCELLED') return `Your ${label} leave request was cancelled.`;
   return `Your ${label} leave request is pending approval.`;
-}
-
-async function notify(userIds: Iterable<string>, input: { tenantId: string; branchId: string; title: string; body: string; entityId: string }) {
-  await Promise.all([...new Set(userIds)].map(async (userId) => {
-    await getPushSender(input.tenantId).sendPush(userId, input.title, input.body);
-    // Persistent inbox record. Fail-open: never rolls back the saved leave.
-    await recordNotification(prisma, { ...input, userId, category: 'LEAVE', destination: 'leave' });
-  }));
-}
-
-async function tenantAdminIds(tenantId: string): Promise<string[]> {
-  const admins = await prisma.user.findMany({
-    where: { tenantId, status: 'ACTIVE', userRoles: { some: { role: { name: 'Tenant Admin' } } } },
-    select: { id: true },
-  });
-  return admins.map((admin) => admin.id);
 }
 
 // Approval queues. Branch admins see their branches; tenant admins see the whole institution.
@@ -426,33 +412,6 @@ router.post('/:leaveId/cancel', authMiddleware, async (req: TenantRequest, res: 
     return res.status(500).json({ error: 'Failed to cancel leave request.' });
   }
 });
-
-/**
- * Alerts Tenant Admins once about staff requests their branch left unanswered.
- * The escalation itself is time-based (see `escalatesAt`), so requests become
- * actionable even if this never runs; this only sends the alert.
- */
-export async function notifyEscalatedLeaves(tenantId: string, now = new Date()): Promise<number> {
-  const due = await prisma.leave.findMany({
-    where: { tenantId, status: 'PENDING', subjectType: 'STAFF', escalatesAt: { lte: now }, escalationNotifiedAt: null },
-    select: { id: true, branchId: true, days: true, leaveType: true },
-  });
-  if (!due.length) return 0;
-  const admins = await tenantAdminIds(tenantId);
-  for (const leave of due) {
-    const claimed = await prisma.leave.updateMany({
-      where: { id: leave.id, escalationNotifiedAt: null },
-      data: { escalationNotifiedAt: now },
-    });
-    if (claimed.count !== 1) continue;
-    await notify(admins, {
-      tenantId, branchId: leave.branchId, entityId: leave.id,
-      title: 'Leave escalated to you',
-      body: `A ${leave.days}-day ${TYPE_LABEL[leave.leaveType] ?? ''} leave has had no branch decision for 48 hours. You can now decide it.`,
-    });
-  }
-  return due.length;
-}
 
 // 4. Student Emergency Departure (Branch Admin)
 router.post(
