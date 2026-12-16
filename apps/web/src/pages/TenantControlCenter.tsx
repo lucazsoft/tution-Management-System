@@ -2,7 +2,7 @@ import { NepaliDateTimeField } from '../components/calendar/NepaliDateTimeField'
 import { EventTargetFields, AUDIENCE_LABELS } from '../components/calendar/EventTargetFields';
 import { academicEventsApi, type AcademicEvent, type EventAudience, type EventType } from '../services/api/academicEvents';
 import { englishDateLabel, nepalDateKey, nepalDateTimeInputToIso, nepaliDateHeading, NEPAL_TIME_ZONE } from '../utils/nepalCalendar';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -67,7 +67,7 @@ export function TenantControlCenter() {
   const [eventForm, setEventForm] = useState({ title: '', description: '', eventType: 'HOLIDAY' as EventType, audience: 'ALL' as EventAudience, branchId: '', classId: '', startDate: '', endDate: '' });
   const weightTotal = useMemo(() => Object.values(weights).reduce((sum, value) => sum + Number(value || 0), 0), [weights]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [nextConfig, cash, nextForecast, nextSuggestions, calendar, documents] = await Promise.all([
@@ -90,9 +90,9 @@ export function TenantControlCenter() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const savePolicies = async () => {
     if (weightTotal !== 100) {

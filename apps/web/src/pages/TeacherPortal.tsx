@@ -922,6 +922,10 @@ function Syllabus({
         title: chapter.title,
       })) || [{ id: crypto.randomUUID(), title: "" }],
     );
+    // Reset the editor only when the class or the syllabus itself changes. Listing
+    // syllabus.chapters or subject here would wipe a teacher's unsaved edits every
+    // time the syllabus is refetched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, syllabus?.id]);
   const save = async (event: React.FormEvent) => {
     event.preventDefault();

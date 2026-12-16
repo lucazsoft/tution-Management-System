@@ -1974,6 +1974,8 @@ function LegacyManagedTimetableView() {
   const availableTeachers = teachers.filter((teacher) => teacher.roles.some((role: any) => role.role === 'Teacher' && role.branchId === selected?.branchId));
   const chooseClass = (id: string, source = classes) => { const item = source.find((entry) => entry.id === id); setSelectedId(id); setTeacherId(item?.teacherId || ''); setSlots(normalizeSchedule(item?.schedule)); setEditingIndex(null); };
   const load = async () => { setLoading(true); setError(''); try { const [classList, courseList, people] = await Promise.all([api.academics.listClasses(), api.academics.listCourses(), api.people.list()]); const teacherList = people.filter((person: any) => person.roles.some((role: any) => role.role === 'Teacher')); setClasses(classList); setCourses(courseList); setTeachers(teacherList); const nextId = selectedId && classList.some((item: any) => item.id === selectedId) ? selectedId : classList[0]?.id || ''; if (nextId) chooseClass(nextId, classList); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Timetables could not be loaded.'); } finally { setLoading(false); } };
+  // Legacy view, not rendered (see `void LegacyManagedTimetableView` below). Loads once on mount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, []);
   const createFirstClass = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const submittedForm = event.currentTarget; const values = new FormData(submittedForm); const courseId = String(values.get('courseId') || ''); const name = String(values.get('name') || '').trim(); if (!courseId || !name) return; void action.run(async () => { const result = await api.academics.createClass({ courseId, name, schedule: [] }); submittedForm.reset(); await load(); setSelectedId(result.class.id); }, 'Class created. You can now assign its teacher and weekly timetable.'); };
   const editSlot = (index: number) => { setEditingIndex(index); setSlotForm(slots[index]); };
@@ -2055,7 +2057,11 @@ function ParentMessagesView() {
   const selected = contacts.find((contact) => `${contact.studentId}:${contact.parentId}` === selectedKey);
   const loadContacts = async () => { setLoading(true); setError(''); try { const result = await api.branchAdmin.getParentContacts(); setContacts(result.contacts); if (!selectedKey && result.contacts[0]) setSelectedKey(`${result.contacts[0].studentId}:${result.contacts[0].parentId}`); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Parent contacts could not be loaded.'); } finally { setLoading(false); } };
   const loadThread = async (contact: any) => { if (!contact) { setThread([]); return; } setThreadLoading(true); setError(''); try { const result = await api.branchAdmin.getParentThread(contact.studentId, contact.parentId); setThread(result.messages); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Conversation could not be loaded.'); } finally { setThreadLoading(false); } };
+  // Load contacts once on mount; submit() reloads them and the open thread explicitly.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void loadContacts(); }, []);
+  // Refetch only when the admin opens a different thread, not on every contacts reload.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void loadThread(selected); }, [selectedKey]);
   const submit = (event: FormEvent) => { event.preventDefault(); if (!selected || !text.trim()) return; void action.run(async () => { await api.branchAdmin.sendParentMessage({ studentId: selected.studentId, receiverId: selected.parentId, messageText: text.trim() }); setText(''); await loadThread(selected); }, 'Message sent to parent.'); };
   return <Page title="Parent messages" description="Send private, student-specific messages to parents linked to this branch.">

@@ -250,11 +250,11 @@ export function TenantSetupWizard() {
   }, [currentStep, navigate, showToast]);
 
   const STEP_COMPONENTS = [
-    <Step1 data={stepData[0] ?? {}} onChange={updateStep} />,
-    <Step2 data={stepData[1] ?? {}} onChange={updateStep} />,
-    <Step3 data={stepData[2] ?? {}} onChange={updateStep} />,
-    <Step4 data={stepData[3] ?? {}} onChange={updateStep} />,
-    <Step5 data={stepData[4] ?? {}} onChange={updateStep} />,
+    <Step1 key="step1" data={stepData[0] ?? {}} onChange={updateStep} />,
+    <Step2 key="step2" data={stepData[1] ?? {}} onChange={updateStep} />,
+    <Step3 key="step3" data={stepData[2] ?? {}} onChange={updateStep} />,
+    <Step4 key="step4" data={stepData[3] ?? {}} onChange={updateStep} />,
+    <Step5 key="step5" data={stepData[4] ?? {}} onChange={updateStep} />,
   ];
 
   return (

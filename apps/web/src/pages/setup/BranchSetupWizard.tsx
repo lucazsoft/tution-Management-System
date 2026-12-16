@@ -212,9 +212,9 @@ export function BranchSetupWizard() {
   }, [currentStep, navigate, showToast]);
 
   const STEP_COMPONENTS = [
-    <Step1 data={stepData[0] ?? {}} onChange={updateStep} />,
-    <Step2 data={stepData[1] ?? {}} onChange={updateStep} />,
-    <Step3 data={stepData[2] ?? {}} onChange={updateStep} />,
+    <Step1 key="step1" data={stepData[0] ?? {}} onChange={updateStep} />,
+    <Step2 key="step2" data={stepData[1] ?? {}} onChange={updateStep} />,
+    <Step3 key="step3" data={stepData[2] ?? {}} onChange={updateStep} />,
   ];
 
   return (
